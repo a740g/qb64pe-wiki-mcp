@@ -82,10 +82,10 @@ npx @modelcontextprotocol/inspector python -m qb64pe_wiki_mcp
 
 ## Cache
 
-Pages are cached in `~/.qb64pe-mcp/wiki_cache.db` (SQLite with FTS5).
+Pages are cached in `~/.qb64pe-wiki-mcp/wiki_cache.db` (SQLite with FTS5).
 The cache refreshes automatically after 24 hours.
 
-Set `QB64PE_MCP_CACHE_DIR` environment variable to change the cache location.
+Set `QB64PE_WIKI_MCP_CACHE_DIR` environment variable to change the cache location.
 
 ## Requirements
 

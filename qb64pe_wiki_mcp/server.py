@@ -37,11 +37,11 @@ from mcp.types import TextContent, Tool
 
 WIKI_API_URL = "https://qb64phoenix.com/qb64wiki/api.php"
 WIKI_BASE_URL = "https://qb64phoenix.com/qb64wiki/index.php"
-CACHE_DIR = Path(os.environ.get("QB64PE_MCP_CACHE_DIR", Path.home() / ".qb64pe-mcp"))
+CACHE_DIR = Path(os.environ.get("QB64PE_WIKI_MCP_CACHE_DIR", Path.home() / ".qb64pe-wiki-mcp"))
 CACHE_DB = CACHE_DIR / "wiki_cache.db"
 CACHE_MAX_AGE_SECONDS = 86400  # 24 hours before a page is considered stale
 HTTP_TIMEOUT = 30.0
-USER_AGENT = "QB64PE-MCP-Server/1.0 (Python; MCP; +https://qb64phoenix.com)"
+USER_AGENT = "QB64PE-Wiki-MCP-Server/1.0 (Python; MCP; +https://qb64phoenix.com)"
 
 # Categories to index (matches the wiki's organization)
 KEYWORD_CATEGORIES = [
@@ -61,7 +61,7 @@ KEYWORD_CATEGORIES = [
 ]
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("qb64pe-mcp")
+logger = logging.getLogger("qb64pe-wiki-mcp")
 
 # =====================================================================================================================
 # SQLite Cache Layer
