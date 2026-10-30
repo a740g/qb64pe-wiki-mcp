@@ -93,7 +93,3 @@ Set `QB64PE_WIKI_MCP_CACHE_DIR` environment variable to change the cache locatio
 - `mcp` — Model Context Protocol SDK
 - `httpx` — async HTTP client
 - `beautifulsoup4` — HTML parsing
-
-## License
-
-MIT

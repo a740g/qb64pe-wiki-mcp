@@ -573,11 +573,8 @@ class WikiClient:
 
 
 # =====================================================================================================================
-# MCP Server
+# Tool Handlers
 # =====================================================================================================================
-
-# Create the server instance
-app = Server("qb64pe-docs")
 
 # Global instances (initialized in main)
 _cache: WikiCache | None = None
@@ -598,98 +595,80 @@ def get_wiki() -> WikiClient:
     return _wiki
 
 
-@app.list_tools()
-async def list_tools() -> list[Tool]:
-    """Expose three tools for QB64-PE documentation lookup."""
-    return [
-        Tool(
-            name="search_keyword",
-            description=(
-                "Look up a specific QB64-PE keyword by name. Returns the keyword's syntax, "
-                "description, usage examples, and related keywords. Use this when you know "
-                "the exact or approximate keyword name (e.g., '_SNDRAW', 'DIM', 'PRINT', "
-                "'_DYNAMIC', 'TYPE'). Handles underscore-prefixed QB64-specific keywords "
-                "automatically."
-            ),
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "keyword": {
-                        "type": "string",
-                        "description": (
-                            "The QB64-PE keyword to look up. Can be exact (e.g., '_SNDRAW') "
-                            "or partial (e.g., 'SNDRAW' will also find '_SNDRAW'). "
-                            "Case-insensitive."
-                        ),
-                    }
-                },
-                "required": ["keyword"],
-            },
+# Tool definitions
+TOOLS = [
+    Tool(
+        name="search_keyword",
+        description=(
+            "Look up a specific QB64-PE keyword by name. Returns the keyword's syntax, "
+            "description, usage examples, and related keywords. Use this when you know "
+            "the exact or approximate keyword name (e.g., '_SNDRAW', 'DIM', 'PRINT', "
+            "'_DYNAMIC', 'TYPE'). Handles underscore-prefixed QB64-specific keywords "
+            "automatically."
         ),
-        Tool(
-            name="list_keywords",
-            description=(
-                "List all QB64-PE keywords, optionally filtered by category. "
-                "Categories include: Keywords, Sound, Graphics, File_I/O, "
-                "Keyboard_Input, Mathematical_Functions, String_Functions, Memory, "
-                "Metacommands, Data_Types, QB64_specific, QBasic_specific, OpenGL. "
-                "Returns keyword names only (use search_keyword to get details)."
-            ),
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "category": {
-                        "type": "string",
-                        "description": (
-                            "Optional category filter. If omitted, returns all keywords. "
-                            "Examples: 'Sound', 'Graphics', 'Memory', 'QB64_specific'"
-                        ),
-                    }
-                },
-                "required": [],
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "keyword": {
+                    "type": "string",
+                    "description": (
+                        "The QB64-PE keyword to look up. Can be exact (e.g., '_SNDRAW') "
+                        "or partial (e.g., 'SNDRAW' will also find '_SNDRAW'). "
+                        "Case-insensitive."
+                    ),
+                }
             },
+            "required": ["keyword"],
+        },
+    ),
+    Tool(
+        name="list_keywords",
+        description=(
+            "List all QB64-PE keywords, optionally filtered by category. "
+            "Categories include: Keywords, Sound, Graphics, File_I/O, "
+            "Keyboard_Input, Mathematical_Functions, String_Functions, Memory, "
+            "Metacommands, Data_Types, QB64_specific, QBasic_specific, OpenGL. "
+            "Returns keyword names only (use search_keyword to get details)."
         ),
-        Tool(
-            name="search_docs",
-            description=(
-                "Full-text search across all QB64-PE documentation. Use this when you "
-                "don't know the exact keyword name, or when searching for a concept, "
-                "technique, or code pattern. Returns matching pages with relevant snippets. "
-                "Examples: 'dynamic array in TYPE', 'play sound file', 'binary file access'."
-            ),
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "query": {
-                        "type": "string",
-                        "description": "The search query. Can be natural language or keyword-based.",
-                    },
-                    "limit": {
-                        "type": "integer",
-                        "description": "Maximum number of results to return (default: 10, max: 30).",
-                        "default": 10,
-                    },
-                },
-                "required": ["query"],
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "description": (
+                        "Optional category filter. If omitted, returns all keywords. "
+                        "Examples: 'Sound', 'Graphics', 'Memory', 'QB64_specific'"
+                    ),
+                }
             },
+            "required": [],
+        },
+    ),
+    Tool(
+        name="search_docs",
+        description=(
+            "Full-text search across all QB64-PE documentation. Use this when you "
+            "don't know the exact keyword name, or when searching for a concept, "
+            "technique, or code pattern. Returns matching pages with relevant snippets. "
+            "Examples: 'dynamic array in TYPE', 'play sound file', 'binary file access'."
         ),
-    ]
-
-
-@app.call_tool()
-async def call_tool(name: str, arguments: dict) -> list[TextContent]:
-    """Handle tool calls."""
-    wiki = get_wiki()
-    cache = get_cache()
-
-    if name == "search_keyword":
-        return await _handle_search_keyword(wiki, cache, arguments)
-    elif name == "list_keywords":
-        return await _handle_list_keywords(wiki, cache, arguments)
-    elif name == "search_docs":
-        return await _handle_search_docs(wiki, cache, arguments)
-    else:
-        return [TextContent(type="text", text=f"Unknown tool: {name}")]
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "The search query. Can be natural language or keyword-based.",
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum number of results to return (default: 10, max: 30).",
+                    "default": 10,
+                },
+            },
+            "required": ["query"],
+        },
+    ),
+]
 
 
 async def _handle_search_keyword(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
@@ -889,6 +868,39 @@ async def _handle_search_docs(wiki: WikiClient, cache: WikiCache, args: dict) ->
 
 
 # =====================================================================================================================
+# MCP Server Setup
+# =====================================================================================================================
+
+# Create the server instance
+app = Server("qb64pe-docs")
+
+
+async def handle_list_tools(ctx, params):
+    """Handle list_tools request."""
+    return {"tools": TOOLS}
+
+
+async def handle_call_tool(ctx, params):
+    """Handle call_tool request."""
+    wiki = get_wiki()
+    cache = get_cache()
+
+    name = params.name
+    arguments = params.arguments or {}
+
+    if name == "search_keyword":
+        result = await _handle_search_keyword(wiki, cache, arguments)
+    elif name == "list_keywords":
+        result = await _handle_list_keywords(wiki, cache, arguments)
+    elif name == "search_docs":
+        result = await _handle_search_docs(wiki, cache, arguments)
+    else:
+        result = [TextContent(type="text", text=f"Unknown tool: {name}")]
+
+    return {"content": result}
+
+
+# =====================================================================================================================
 # Entry Point
 # =====================================================================================================================
 
@@ -905,6 +917,10 @@ async def main():
     # Server is fully fetch-on-demand - no pre-indexing
     # Pages are fetched as needed via search_keyword
     logger.info(f"Cache has {cache.page_count()} pages. Server is fetch-on-demand.")
+
+    # Register handlers
+    app.add_request_handler("tools/list", None, handle_list_tools)
+    app.add_request_handler("tools/call", None, handle_call_tool)
 
     async with stdio_server() as (read_stream, write_stream):
         await app.run(read_stream, write_stream, app.create_initialization_options())
