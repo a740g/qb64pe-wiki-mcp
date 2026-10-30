@@ -23,14 +23,17 @@ A lightweight, **zero-Node.js** MCP server that gives AI coding agents access to
 
 ```bash
 # Clone or download this directory
-cd qb64pe-mcp
+cd qb64pe-wiki-mcp
 
 # Create a virtual environment (recommended)
 python -m venv .venv
 source .venv/bin/activate   # Linux/Mac
 # .venv\\Scripts\\activate  # Windows
 
-# Install dependencies
+# Install in editable mode (recommended for development)
+pip install -e .
+
+# Or install dependencies directly
 pip install mcp httpx beautifulsoup4
 ```
 
@@ -43,8 +46,9 @@ or `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
 {
     "mcpServers": {
         "qb64pe-docs": {
-            "command": "/path/to/qb64pe-mcp/.venv/bin/python",
-            "args": ["/path/to/qb64pe-mcp/server.py"]
+            "command": "/path/to/qb64pe-wiki-mcp/.venv/bin/python",
+            "args": ["-m", "qb64pe_mcp"],
+            "cwd": "/path/to/qb64pe-wiki-mcp"
         }
     }
 }
@@ -59,8 +63,8 @@ Add to `.cursor/mcp.json` in your project:
     "mcpServers": {
         "qb64pe-docs": {
             "command": "python",
-            "args": ["server.py"],
-            "cwd": "/path/to/qb64pe-mcp"
+            "args": ["-m", "qb64pe_mcp"],
+            "cwd": "/path/to/qb64pe-wiki-mcp"
         }
     }
 }
@@ -70,10 +74,10 @@ Add to `.cursor/mcp.json` in your project:
 
 ```bash
 # Run the server directly (communicates over stdio)
-python server.py
+python -m qb64pe_mcp
 
 # Or test with the MCP inspector
-npx @modelcontextprotocol/inspector python server.py
+npx @modelcontextprotocol/inspector python -m qb64pe_mcp
 ```
 
 ## Cache
