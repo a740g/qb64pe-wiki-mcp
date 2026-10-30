@@ -47,7 +47,7 @@ or `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
     "mcpServers": {
         "qb64pe-docs": {
             "command": "/path/to/qb64pe-wiki-mcp/.venv/bin/python",
-            "args": ["-m", "qb64pe_mcp"],
+            "args": ["-m", "qb64pe_wiki_mcp"],
             "cwd": "/path/to/qb64pe-wiki-mcp"
         }
     }
@@ -63,7 +63,7 @@ Add to `.cursor/mcp.json` in your project:
     "mcpServers": {
         "qb64pe-docs": {
             "command": "python",
-            "args": ["-m", "qb64pe_mcp"],
+            "args": ["-m", "qb64pe_wiki_mcp"],
             "cwd": "/path/to/qb64pe-wiki-mcp"
         }
     }
@@ -74,10 +74,10 @@ Add to `.cursor/mcp.json` in your project:
 
 ```bash
 # Run the server directly (communicates over stdio)
-python -m qb64pe_mcp
+python -m qb64pe_wiki_mcp
 
 # Or test with the MCP inspector
-npx @modelcontextprotocol/inspector python -m qb64pe_mcp
+npx @modelcontextprotocol/inspector python -m qb64pe_wiki_mcp
 ```
 
 ## Cache
