@@ -87,13 +87,20 @@ async def test_list_keywords():
     wiki = WikiClient(cache, verify_ssl=False)  # Disable SSL verification for self-signed cert
 
     try:
-        # Don't auto-index - just test with what we have
-        keywords = cache.list_all_keywords()
-        print(f"  Total keywords in cache: {len(keywords)}")
-        if keywords:
-            print(f"  First 5: {keywords[:5]}")
-        else:
-            print("  Cache is empty (skipping full index test to avoid rate limiting)")
+        # Test fetching keyword list from index page
+        print("  Fetching keyword list from index page...")
+        keywords = await wiki.fetch_keyword_index()
+        print(f"  Fetched {len(keywords)} keywords from index page")
+        print(f"  First 5: {keywords[:5]}")
+        print(f"  Last 5: {keywords[-5:]}")
+
+        # Store in cache
+        cache.store_keyword_list(keywords)
+        print("  Stored keyword list in cache")
+
+        # Test retrieving from cache
+        cached_keywords = cache.get_keyword_list()
+        print(f"  Retrieved {len(cached_keywords)} keywords from cache")
 
         # List by category
         sound_keywords = cache.list_by_category("Sound")
@@ -105,6 +112,8 @@ async def test_list_keywords():
 
     except Exception as e:
         print(f"  ✗ Error: {e}")
+        import traceback
+        traceback.print_exc()
     finally:
         await wiki.close()
         cache.conn.close()

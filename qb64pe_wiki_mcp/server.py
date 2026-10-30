@@ -100,6 +100,11 @@ class WikiCache:
                 indexed_at REAL NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS keyword_list (
+                title TEXT PRIMARY KEY,
+                fetched_at REAL NOT NULL
+            );
+
             CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(
                 title, content, syntax, description,
                 content='pages',
@@ -230,6 +235,32 @@ class WikiCache:
     def page_count(self) -> int:
         row = self.conn.execute("SELECT COUNT(*) as cnt FROM pages").fetchone()
         return row["cnt"] if row else 0
+
+    def store_keyword_list(self, keywords: list[str]):
+        """Store the keyword list from the index page."""
+        self.conn.execute("DELETE FROM keyword_list")
+        for kw in keywords:
+            self.conn.execute(
+                "INSERT INTO keyword_list (title, fetched_at) VALUES (?, ?)",
+                (kw, time.time())
+            )
+        self.conn.commit()
+
+    def get_keyword_list(self) -> list[str]:
+        """Get the cached keyword list from the index page."""
+        rows = self.conn.execute(
+            "SELECT title FROM keyword_list ORDER BY title COLLATE NOCASE"
+        ).fetchall()
+        return [r["title"] for r in rows]
+
+    def keyword_list_age(self) -> float | None:
+        """Get the age of the cached keyword list."""
+        row = self.conn.execute(
+            "SELECT MIN(fetched_at) as oldest FROM keyword_list"
+        ).fetchone()
+        if row and row["oldest"]:
+            return time.time() - row["oldest"]
+        return None
 
 
 # =====================================================================================================================
@@ -448,6 +479,51 @@ class WikiClient:
             })
 
         return results
+
+    async def fetch_keyword_index(self) -> list[str]:
+        """Fetch the keyword index page and extract all keyword names."""
+        try:
+            data = await self._api_get({
+                "action": "parse",
+                "page": "Keyword_Reference_-_Alphabetical",
+                "prop": "text",
+                "disabletoc": "true",
+            })
+        except (httpx.HTTPError, httpx.TimeoutException) as e:
+            logger.warning(f"Failed to fetch keyword index: {e}")
+            return []
+
+        parse_data = data.get("parse")
+        if not parse_data:
+            return []
+
+        html = parse_data.get("text", {}).get("*", "")
+        if not html:
+            return []
+
+        soup = BeautifulSoup(html, "html.parser")
+        keywords = set()
+
+        # Find all links in the page
+        for link in soup.find_all("a", href=True):
+            href = link.get("href", "")
+            # Extract page title from href
+            # Format: /qb64wiki/index.php/Keyword_Name
+            if "/index.php/" in href:
+                title = href.split("/index.php/")[-1]
+                # Remove URL fragment (#anchor)
+                title = title.split("#")[0]
+                # URL decode
+                from urllib.parse import unquote
+                title = unquote(title)
+                # Filter out special pages
+                if title and not any(
+                    title.startswith(prefix)
+                    for prefix in ["Main_Page", "Category:", "File:", "Help:", "Template:", "Special:", "User:", "Talk:"]
+                ):
+                    keywords.add(title)
+
+        return sorted(keywords)
 
     async def ensure_index(self, force: bool = False):
         """Build or refresh the keyword index from the wiki.
@@ -688,9 +764,6 @@ async def _handle_search_keyword(wiki: WikiClient, cache: WikiCache, args: dict)
 async def _handle_list_keywords(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
     category = args.get("category", "").strip()
 
-    # Don't auto-index - only show what's in cache
-    # Users can use search_keyword to fetch specific pages on-demand
-
     if category:
         keywords = cache.list_by_category(category)
         if not keywords:
@@ -719,13 +792,28 @@ async def _handle_list_keywords(wiki: WikiClient, cache: WikiCache, args: dict) 
         keyword_list = "\n".join(f"- {kw}" for kw in keywords)
         return [TextContent(type="text", text=header + keyword_list)]
     else:
-        keywords = cache.list_all_keywords()
+        # Try to get keyword list from cache first
+        keywords = cache.get_keyword_list()
 
-        header = f"# All QB64-PE Keywords (cached)\n\n"
+        # If cache is empty or stale, fetch from index page (lightweight)
+        list_age = cache.keyword_list_age()
+        if not keywords or (list_age and list_age > CACHE_MAX_AGE_SECONDS):
+            logger.info("Fetching keyword list from index page...")
+            try:
+                keywords = await wiki.fetch_keyword_index()
+                cache.store_keyword_list(keywords)
+                logger.info(f"Fetched and cached {len(keywords)} keywords from index page")
+            except Exception as e:
+                logger.warning(f"Failed to fetch keyword index: {e}")
+                # Fall back to cached pages if index fetch fails
+                if not keywords:
+                    keywords = cache.list_all_keywords()
+
+        header = f"# All QB64-PE Keywords\n\n"
         header += f"**Total count:** {len(keywords)}\n\n"
 
         if not keywords:
-            header += "No keywords cached yet. Use search_keyword to fetch specific pages on-demand.\n\n"
+            header += "No keywords available. Check network connection.\n\n"
             return [TextContent(type="text", text=header)]
 
         # Group alphabetically
@@ -742,7 +830,7 @@ async def _handle_list_keywords(wiki: WikiClient, cache: WikiCache, args: dict) 
             parts.append(", ".join(groups[letter]))
             parts.append("")
 
-        parts.append("\n*Tip: Use search_keyword to fetch specific pages on-demand.*")
+        parts.append("\n*Note: This list is from the keyword index page. Use search_keyword to fetch full documentation for specific keywords.*")
 
         return [TextContent(type="text", text="\n".join(parts))]
 
