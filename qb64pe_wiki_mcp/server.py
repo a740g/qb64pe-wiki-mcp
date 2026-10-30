@@ -41,6 +41,7 @@ CACHE_DIR = Path(os.environ.get("QB64PE_WIKI_MCP_CACHE_DIR", Path.home() / ".qb6
 CACHE_DB = CACHE_DIR / "wiki_cache.db"
 CACHE_MAX_AGE_SECONDS = 86400  # 24 hours before a page is considered stale
 HTTP_TIMEOUT = 30.0
+REQUEST_DELAY = 0.5  # Delay between requests to avoid rate limiting
 USER_AGENT = "QB64PE-Wiki-MCP-Server/1.0 (Python; MCP; +https://qb64phoenix.com)"
 
 # Categories to index (matches the wiki's organization)
@@ -239,12 +240,13 @@ class WikiCache:
 class WikiClient:
     """Fetches pages from the QB64-PE MediaWiki instance."""
 
-    def __init__(self, cache: WikiCache):
+    def __init__(self, cache: WikiCache, verify_ssl: bool = False):
         self.cache = cache
         self.client = httpx.AsyncClient(
             timeout=HTTP_TIMEOUT,
             headers={"User-Agent": USER_AGENT},
             follow_redirects=True,
+            verify=verify_ssl,
         )
 
     async def close(self):
@@ -483,7 +485,7 @@ class WikiClient:
                 if fetched % 50 == 0:
                     logger.info(f"  Fetched {fetched}/{len(all_titles)} pages...")
                 # Be polite to the server
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(REQUEST_DELAY)
             except Exception as e:
                 logger.warning(f"  Failed to fetch '{title}': {e}")
 
@@ -512,7 +514,7 @@ def get_cache() -> WikiCache:
 def get_wiki() -> WikiClient:
     global _wiki
     if _wiki is None:
-        _wiki = WikiClient(get_cache())
+        _wiki = WikiClient(get_cache(), verify_ssl=False)
     return _wiki
 
 
