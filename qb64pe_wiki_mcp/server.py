@@ -450,7 +450,11 @@ class WikiClient:
         return results
 
     async def ensure_index(self, force: bool = False):
-        """Build or refresh the keyword index from the wiki."""
+        """Build or refresh the keyword index from the wiki.
+
+        Note: This is optional - the server is fetch-on-demand by default.
+        Use this to pre-warm the cache if desired.
+        """
         index_age = self.cache.get_index_age()
         page_count = self.cache.page_count()
 
@@ -684,14 +688,13 @@ async def _handle_search_keyword(wiki: WikiClient, cache: WikiCache, args: dict)
 async def _handle_list_keywords(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
     category = args.get("category", "").strip()
 
-    # Ensure we have an index
-    if cache.page_count() < 10:
-        await wiki.ensure_index()
+    # Don't auto-index - only show what's in cache
+    # Users can use search_keyword to fetch specific pages on-demand
 
     if category:
         keywords = cache.list_by_category(category)
         if not keywords:
-            # Try fetching the category from wiki
+            # Try fetching the category from wiki (on-demand)
             try:
                 members = await wiki.fetch_category_members(category)
                 keywords = members
@@ -708,7 +711,7 @@ async def _handle_list_keywords(wiki: WikiClient, cache: WikiCache, args: dict) 
             cats_str = ", ".join(available_cats[:20]) if available_cats else "(none cached yet)"
             return [TextContent(
                 type="text",
-                text=f"No keywords found in category '{category}'.\n\nAvailable categories: {cats_str}",
+                text=f"No keywords found in category '{category}'.\n\nAvailable categories: {cats_str}\n\nTip: Use search_keyword to fetch specific pages on-demand.",
             )]
 
         header = f"# QB64-PE Keywords — Category: {category}\n\n"
@@ -717,12 +720,13 @@ async def _handle_list_keywords(wiki: WikiClient, cache: WikiCache, args: dict) 
         return [TextContent(type="text", text=header + keyword_list)]
     else:
         keywords = cache.list_all_keywords()
-        if not keywords:
-            await wiki.ensure_index()
-            keywords = cache.list_all_keywords()
 
-        header = f"# All QB64-PE Keywords\n\n"
+        header = f"# All QB64-PE Keywords (cached)\n\n"
         header += f"**Total count:** {len(keywords)}\n\n"
+
+        if not keywords:
+            header += "No keywords cached yet. Use search_keyword to fetch specific pages on-demand.\n\n"
+            return [TextContent(type="text", text=header)]
 
         # Group alphabetically
         groups: dict[str, list[str]] = {}
@@ -737,6 +741,8 @@ async def _handle_list_keywords(wiki: WikiClient, cache: WikiCache, args: dict) 
             parts.append(f"## {letter}")
             parts.append(", ".join(groups[letter]))
             parts.append("")
+
+        parts.append("\n*Tip: Use search_keyword to fetch specific pages on-demand.*")
 
         return [TextContent(type="text", text="\n".join(parts))]
 
@@ -808,10 +814,9 @@ async def main():
     cache = get_cache()
     wiki = get_wiki()
 
-    # Pre-build index in background (non-blocking for first startup)
-    # The index will be built lazily on first list_keywords call if not done here
-    if cache.page_count() < 10:
-        logger.info("No cached pages found. Index will be built on first use.")
+    # Server is fully fetch-on-demand - no pre-indexing
+    # Pages are fetched as needed via search_keyword
+    logger.info(f"Cache has {cache.page_count()} pages. Server is fetch-on-demand.")
 
     async with stdio_server() as (read_stream, write_stream):
         await app.run(read_stream, write_stream, app.create_initialization_options())

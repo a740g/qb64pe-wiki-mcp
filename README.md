@@ -9,7 +9,7 @@ A lightweight, **zero-Node.js** MCP server that gives AI coding agents access to
 - **Python + stdio transport** — no Node.js, no npm
 - **SQLite cache with FTS5** — fast local full-text search
 - **MediaWiki API** — live data from the official QB64-PE wiki
-- **Auto-indexing** — builds and refreshes keyword index automatically
+- **Fetch-on-demand** — pages are fetched as needed, no bulk indexing
 
 ## Tools
 
