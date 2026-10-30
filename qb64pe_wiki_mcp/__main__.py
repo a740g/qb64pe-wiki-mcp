@@ -1,10 +1,7 @@
-"""
-Entry point for running the QB64-PE MCP server directly.
-Usage: python -m qb64pe_wiki_mcp
-"""
+"""Entry point for running the server with Python module execution."""
 
-from .server import main
-import asyncio
+from .server import run
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    run()
+

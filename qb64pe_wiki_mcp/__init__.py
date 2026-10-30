@@ -1,10 +1,7 @@
-"""
-QB64-PE Documentation MCP Server
-A lightweight MCP server providing QB64 Phoenix Edition keyword documentation
-to AI coding agents via the Model Context Protocol.
-"""
+"""QB64-PE documentation MCP server package."""
 
-from .server import main
+from .server import main, run
 
 __version__ = "1.0.0"
-__all__ = ["main"]
+__all__ = ["main", "run"]
+

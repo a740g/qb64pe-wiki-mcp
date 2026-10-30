@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.scripts]
-qb64pe-wiki-mcp = "qb64pe_wiki_mcp.server:main"
+qb64pe-wiki-mcp = "qb64pe_wiki_mcp.server:run"
 
 [build-system]
 requires = ["hatchling"]

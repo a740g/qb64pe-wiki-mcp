@@ -5,11 +5,10 @@ A lightweight, **zero-Node.js** MCP server that gives AI coding agents access to
 
 ## Features
 
-- **3 tools only** — simple, focused, no bloat
-- **Python + stdio transport** — no Node.js, no npm
-- **SQLite cache with FTS5** — fast local full-text search
-- **MediaWiki API** — live data from the official QB64-PE wiki
-- **Fetch-on-demand** — pages are fetched as needed, no bulk indexing
+- **3 focused tools** for keyword lookup, listing, and documentation search
+- **Python + stdio transport** — no Node.js or npm required
+- **SQLite cache with FTS5** for fresh local page search
+- **MediaWiki API** for live search and fetch-on-demand page retrieval
 
 ## Tools
 
@@ -17,7 +16,7 @@ A lightweight, **zero-Node.js** MCP server that gives AI coding agents access to
 | ------ | --------- | --------------- |
 | `search_keyword` | Look up a specific keyword | `{"keyword": "_SNDRAW"}` |
 | `list_keywords` | List all keywords or by category | `{"category": "Sound"}` |
-| `search_docs` | Full-text search across all docs | `{"query": "dynamic array TYPE"}` |
+| `search_docs` | Search documentation by concept | `{"query": "dynamic array TYPE"}` |
 
 ## Installation
 
@@ -28,13 +27,10 @@ cd qb64pe-wiki-mcp
 # Create a virtual environment (recommended)
 python -m venv .venv
 source .venv/bin/activate   # Linux/Mac
-# .venv\\Scripts\\activate  # Windows
+# .venv\Scripts\activate  # Windows
 
-# Install in editable mode (recommended for development)
+# Install the package and its console command
 pip install -e .
-
-# Or install dependencies directly
-pip install mcp httpx beautifulsoup4
 ```
 
 ## Usage with Claude Desktop
@@ -70,22 +66,38 @@ Add to `.cursor/mcp.json` in your project:
 }
 ```
 
-## Usage Standalone (for testing)
+## Usage standalone
+
+After installation, run the server directly over stdio:
 
 ```bash
-# Run the server directly (communicates over stdio)
-python -m qb64pe_wiki_mcp
+qb64pe-wiki-mcp
+```
 
-# Or test with the MCP inspector
-npx @modelcontextprotocol/inspector python -m qb64pe_wiki_mcp
+You can also run it through Python:
+
+```bash
+python -m qb64pe_wiki_mcp
+```
+
+## Tests
+
+Run the network-free unit tests with the standard library:
+
+```bash
+python -m unittest discover -v
 ```
 
 ## Cache
 
-Pages are cached in `~/.qb64pe-wiki-mcp/wiki_cache.db` (SQLite with FTS5).
-The cache refreshes automatically after 24 hours.
+The server stores pages in `~/.qb64pe-wiki-mcp/wiki_cache.db` (SQLite with FTS5).
+A cached page is reused for 24 hours. When a tool fetches a page after that window,
+the server refreshes it from the wiki. Expired pages are omitted from local full-text
+results; `search_docs` also queries the live wiki. The alphabetical keyword list has
+its own 24-hour refresh interval.
 
-Set `QB64PE_WIKI_MCP_CACHE_DIR` environment variable to change the cache location.
+Set `QB64PE_WIKI_MCP_CACHE_DIR` to change the cache directory. HTTPX verifies the
+wiki's TLS certificate using the system certificate store.
 
 ## Requirements
 

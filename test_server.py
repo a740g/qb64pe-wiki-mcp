@@ -1,140 +1,153 @@
-#!/usr/bin/env python3
-"""
-Simple test script for the QB64-PE Wiki MCP server.
-Tests the server functionality without requiring MCP clients.
-"""
+"""Network-free tests for the QB64-PE wiki MCP server."""
 
-import asyncio
-import logging
-import sys
+import tempfile
+import unittest
 from pathlib import Path
 
-# Add the package to the path
-sys.path.insert(0, str(Path(__file__).parent))
+import httpx
 
-# Reduce httpx and server logging noise
-logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("qb64pe-wiki-mcp").setLevel(logging.WARNING)
-
-from qb64pe_wiki_mcp.server import WikiCache, WikiClient
+from qb64pe_wiki_mcp.cache import WikiCache
+from qb64pe_wiki_mcp.tools import TOOLS
+from qb64pe_wiki_mcp.wiki import WikiClient
 
 
-async def test_cache():
-    """Test the cache layer."""
-    print("Testing cache layer...")
-    cache = WikiCache(Path.home() / ".qb64pe-wiki-mcp" / "test_cache.db")
+class WikiCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.cache = WikiCache(Path(self.temp_dir.name) / "wiki_cache.db")
 
-    # Test page count
-    count = cache.page_count()
-    print(f"  Pages in cache: {count}")
+    def tearDown(self):
+        self.cache.close()
+        self.temp_dir.cleanup()
 
-    # Test fuzzy match
-    matches = cache.fuzzy_match("PRINT")
-    print(f"  Fuzzy match for 'PRINT': {matches[:3]}")
+    def test_store_and_retrieve_page_case_insensitively(self):
+        self.cache.store_page(
+            "PRINT",
+            "Displays output",
+            "PRINT expression",
+            "Writes text to the screen.",
+            "https://example.invalid/PRINT",
+        )
 
-    # Test search
-    if count > 0:
-        results = cache.search_fts("array", limit=5)
-        print(f"  FTS search for 'array': {len(results)} results")
-        for r in results[:2]:
-            print(f"    - {r['title']}")
-    else:
-        print("  Cache is empty, skipping FTS test")
+        page = self.cache.get_page("print")
+        self.assertIsNotNone(page)
+        self.assertEqual(page["syntax"], "PRINT expression")
 
-    cache.conn.close()
-    print("  ✓ Cache tests passed\n")
+    def test_updating_a_page_replaces_its_fts_content(self):
+        self.cache.store_page("PRINT", "numeric array", "", "", "https://example.invalid/PRINT")
+        self.cache.store_page("PRINT", "string vector", "", "", "https://example.invalid/PRINT")
 
+        self.assertEqual(self.cache.search_fts("numeric"), [])
+        self.assertEqual(
+            [result["title"] for result in self.cache.search_fts("vector")],
+            ["PRINT"],
+        )
 
-async def test_wiki_client():
-    """Test the MediaWiki API client."""
-    print("Testing Wiki client...")
-    cache = WikiCache(Path.home() / ".qb64pe-wiki-mcp" / "test_cache.db")
-    wiki = WikiClient(cache, verify_ssl=False)  # Disable SSL verification for self-signed cert
+    def test_stale_pages_are_excluded_from_local_search(self):
+        self.cache.store_page("PRINT", "numeric array", "", "", "https://example.invalid/PRINT")
+        with self.cache.conn:
+            self.cache.conn.execute("UPDATE pages SET fetched_at = 0 WHERE title = 'PRINT'")
 
-    try:
-        # Test fetching a specific page
-        print("  Fetching 'PRINT' page...")
-        page = await wiki.fetch_page("PRINT")
-        if page:
-            print(f"    Title: {page['title']}")
-            print(f"    URL: {page['url']}")
-            print(f"    Syntax length: {len(page.get('syntax', ''))}")
-            print(f"    Description length: {len(page.get('description', ''))}")
-            print("  ✓ Page fetch successful")
-        else:
-            print("  ✗ Page fetch failed")
-
-        # Test search
-        print("  Testing wiki search for 'SNDRAW'...")
-        results = await wiki.wiki_search("SNDRAW", limit=3)
-        print(f"    Found {len(results)} results")
-        for r in results[:2]:
-            print(f"    - {r['title']}")
-        print("  ✓ Wiki search successful")
-
-    except Exception as e:
-        print(f"  ✗ Error: {e}")
-    finally:
-        await wiki.close()
-        cache.conn.close()
-        print()
+        self.assertIsNone(self.cache.get_page("PRINT"))
+        self.assertEqual(self.cache.search_fts("numeric"), [])
 
 
-async def test_list_keywords():
-    """Test listing keywords."""
-    print("Testing keyword listing...")
-    cache = WikiCache(Path.home() / ".qb64pe-wiki-mcp" / "test_cache.db")
-    wiki = WikiClient(cache, verify_ssl=False)  # Disable SSL verification for self-signed cert
+class WikiClientTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.cache = WikiCache(Path(self.temp_dir.name) / "wiki_cache.db")
 
-    try:
-        # Test fetching keyword list from index page
-        print("  Fetching keyword list from index page...")
-        keywords = await wiki.fetch_keyword_index()
-        print(f"  Fetched {len(keywords)} keywords from index page")
-        print(f"  First 5: {keywords[:5]}")
-        print(f"  Last 5: {keywords[-5:]}")
+        def responder(request: httpx.Request) -> httpx.Response:
+            action = request.url.params.get("action")
+            if action == "query" and request.url.params.get("list") == "search":
+                return httpx.Response(
+                    200,
+                    json={
+                        "query": {
+                            "search": [
+                                {
+                                    "title": "PRINT",
+                                    "snippet": "Displays <b>text</b> output",
+                                }
+                            ]
+                        }
+                    },
+                )
 
-        # Store in cache
-        cache.store_keyword_list(keywords)
-        print("  Stored keyword list in cache")
+            if request.url.params.get("page") == "Keyword_Reference_-_Alphabetical":
+                return httpx.Response(
+                    200,
+                    json={
+                        "parse": {
+                            "text": {
+                                "*": (
+                                    '<a href="/qb64wiki/index.php/_PRINT">_PRINT</a>'
+                                    '<a href="/qb64wiki/index.php/Category:Keywords">'
+                                    "Category:Keywords</a>"
+                                )
+                            }
+                        }
+                    },
+                )
 
-        # Test retrieving from cache
-        cached_keywords = cache.get_keyword_list()
-        print(f"  Retrieved {len(cached_keywords)} keywords from cache")
+            return httpx.Response(
+                200,
+                json={
+                    "parse": {
+                        "title": "PRINT",
+                        "text": {
+                            "*": (
+                                "<h2>Syntax</h2><pre>PRINT expression</pre>"
+                                "<h2>Description</h2><p>Displays text output.</p>"
+                            )
+                        },
+                        "categories": [{"*": "Keywords"}],
+                    }
+                },
+            )
 
-        # List by category
-        sound_keywords = cache.list_by_category("Sound")
-        print(f"  Sound keywords: {len(sound_keywords)}")
-        if sound_keywords:
-            print(f"  First 3: {sound_keywords[:3]}")
+        self.wiki = WikiClient(
+            self.cache,
+            transport=httpx.MockTransport(responder),
+        )
 
-        print("  ✓ Keyword listing successful")
+    async def asyncTearDown(self):
+        await self.wiki.close()
+        self.cache.close()
+        self.temp_dir.cleanup()
 
-    except Exception as e:
-        print(f"  ✗ Error: {e}")
-        import traceback
-        traceback.print_exc()
-    finally:
-        await wiki.close()
-        cache.conn.close()
-        print()
+    async def test_fetch_page_parses_and_caches_wiki_response(self):
+        page = await self.wiki.fetch_page("PRINT")
+
+        self.assertIsNotNone(page)
+        self.assertEqual(page["title"], "PRINT")
+        self.assertIn("PRINT expression", page["syntax"])
+        self.assertIn("Displays text output", page["description"])
+        self.assertEqual(self.cache.list_by_category("Keywords"), ["PRINT"])
+
+        cached_page = await self.wiki.fetch_page("PRINT")
+        self.assertEqual(cached_page["content"], page["content"])
+
+    async def test_wiki_search_strips_html_from_snippets(self):
+        results = await self.wiki.wiki_search("print", limit=3)
+
+        self.assertEqual(results[0]["title"], "PRINT")
+        self.assertEqual(results[0]["snippet"], "Displays text output")
+
+    async def test_keyword_index_filters_category_pages(self):
+        keywords = await self.wiki.fetch_keyword_index()
+
+        self.assertEqual(keywords, ["_PRINT"])
 
 
-async def main():
-    """Run all tests."""
-    print("=" * 60)
-    print("QB64-PE Wiki MCP Server - Test Suite")
-    print("=" * 60)
-    print()
-
-    await test_cache()
-    await test_wiki_client()
-    await test_list_keywords()
-
-    print("=" * 60)
-    print("All tests completed!")
-    print("=" * 60)
+class ToolSurfaceTests(unittest.TestCase):
+    def test_server_exposes_the_three_core_tools(self):
+        self.assertEqual(
+            {tool.name for tool in TOOLS},
+            {"search_keyword", "list_keywords", "search_docs"},
+        )
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    unittest.main()
+
