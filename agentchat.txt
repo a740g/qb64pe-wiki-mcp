@@ -1,0 +1,3501 @@
+I want to create an MCP server for coding AI agent to easily use the QB64-PE documentation from <https://qb64phoenix.com/qb64wiki/index.php/Main_Page>
+Is it possible?
+
+### ASSISTANT (Claude Opus 4.6)
+
+<details type="reasoning" done="true" duration="0" label="Thinking">
+<summary>Thinking for 0 seconds</summary>
+&gt; The user is asking about creating an MCP (Model Context Protocol) server for a coding AI agent to use QB64-PE documentation. Let me answer based on the web search results provided.
+</details>
+# Yes, Absolutely — And There's Already Prior Art!
+
+Great question, and the answer is a resounding **yes**. Based on current information, not only is it possible, but there are multiple paths to get there — including one that's already been built specifically for QB64-PE.
+
+<code_interpreter type="code" lang="python">
+
+# Let's map out all the viable approaches for building a QB64-PE MCP server
+
+approaches = {
+    "Approach": [
+        "1. Use Existing QB64PE MCP Server",
+        "2. Use SpecForge (language-specs-mcp)",
+        "3. MediaWiki API Scraper → Custom MCP",
+        "4. Generic Docs MCP Server (arabold)",
+        "5. Simple URL-to-Markdown MCP Scraper",
+        "6. Full Custom Build"
+    ],
+    "Effort": [
+        "🟢 Zero (just install)",
+        "🟢 Low (configure)",
+        "🟡 Medium (build tools)",
+        "🟢 Low (point & crawl)",
+        "🟢 Low (per-page fetch)",
+        "🔴 High (full implementation)"
+    ],
+    "Coverage": [
+        "52 tools, 6 prompts already built",
+        "Syntax + patterns + idioms",
+        "Full wiki with structured data",
+        "Full wiki via hybrid search",
+        "On-demand page fetch",
+        "Whatever you build"
+    ],
+    "Structured Data": [
+        "✅ Yes (pre-indexed)",
+        "✅ Yes (spec format)",
+        "✅ Yes (you parse wikitext)",
+        "✅ Yes (SQLite + vector search)",
+        "❌ Raw markdown only",
+        "✅ Yes (you control schema)"
+    ],
+    "Stays Up-to-Date": [
+        "⚠️ Depends on maintainer",
+        "⚠️ Depends on spec updates",
+        "✅ Live API queries",
+        "✅ Re-crawl on demand",
+        "✅ Always live",
+        "✅ You control refresh"
+    ],
+    "Best For": [
+        "Quick start, immediate use",
+        "Language syntax reference",
+        "Deep keyword lookup tools",
+        "Full-text + semantic search",
+        "Lightweight / ad-hoc lookups",
+        "Maximum control & customization"
+    ]
+}
+
+# Print as formatted table
+
+print("=" *120)
+print("  QB64-PE DOCUMENTATION MCP SERVER — VIABLE APPROACHES")
+print("="* 120)
+
+keys = list(approaches.keys())
+for i in range(len(approaches["Approach"])):
+    print()
+    for key in keys:
+        print(f"  {key + ':':<22s} {approaches[key][i]}")
+    if i < len(approaches["Approach"]) - 1:
+        print(f"  {'─' * 100}")
+
+print()
+print("=" * 120)
+
+# Now let's detail the recommended architecture for a custom QB64-PE MCP server
+
+print()
+print("=" *120)
+print("  RECOMMENDED ARCHITECTURE: Custom QB64-PE Wiki MCP Server")
+print("="* 120)
+
+architecture = """
+┌─────────────────────────────────────────────────────────────────────────┐
+│                        AI Coding Agent (Claude, etc.)                  │
+│                                                                        │
+│  "What's the syntax for _SNDRAW?"                                      │
+│  "How do I use DIM with_DYNAMIC arrays in TYPEs?"                     │
+│  "List all graphics-related keywords"                                  │
+└────────────────────────────────┬────────────────────────────────────────┘
+                                 │ MCP Protocol (JSON-RPC over stdio/SSE)
+                                 ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                     QB64-PE MCP Server (TypeScript/Python)              │
+│                                                                        │
+│  TOOLS:                                                                │
+│  ┌─────────────────────┐  ┌──────────────────────┐  ┌───────────────┐  │
+│  │ get_keyword(name)   │  │ search_docs(query)   │  │ list_keywords │  │
+│  │                     │  │                      │  │  (category)   │  │
+│  │ Returns:            │  │ Returns:             │  │               │  │
+│  │ - Syntax            │  │ - Ranked matches     │  │ Returns:      │  │
+│  │ - Description       │  │ - Snippets           │  │ - All keywords│  │
+│  │ - Parameters        │  │ - Page links         │  │   in category │  │
+│  │ - Examples          │  │                      │  │               │  │
+│  │ - See Also          │  │                      │  │               │  │
+│  └─────────────────────┘  └──────────────────────┘  └───────────────┘  │
+│  ┌─────────────────────┐  ┌──────────────────────┐  ┌───────────────┐  │
+│  │ get_type_syntax()   │  │ get_examples(keyword)│  │ get_constants │  │
+│  │                     │  │                      │  │  (prefix)     │  │
+│  │ Returns TYPE/END    │  │ Returns code samples │  │               │  │
+│  │ TYPE docs with      │  │ for a specific       │  │ Returns all   │  │
+│  │_DYNAMIC/_STATIC    │  │ keyword              │  │ matching      │  │
+│  │ field info          │  │                      │  │ constants     │  │
+│  └─────────────────────┘  └──────────────────────┘  └───────────────┘  │
+│                                                                        │
+│  PROMPTS:                                                              │
+│  ┌────────────────────────────────────────────────────────────────────┐ │
+│  │ "qb64pe_code_review"  — Review code for QB64-PE best practices    │ │
+│  │ "qb64pe_convert_qb45" — Help convert QBasic 4.5 code to QB64-PE  │ │
+│  │ "qb64pe_explain"      — Explain a QB64-PE keyword in detail       │ │
+│  └────────────────────────────────────────────────────────────────────┘ │
+│                                                                        │
+│  DATA LAYER:                                                           │
+│  ┌────────────────────────────────────────────────────────────────────┐ │
+│  │  SQLite Database                                                   │ │
+│  │  ├── keywords (name, syntax, description, params, examples, url)  │ │
+│  │  ├── categories (keyword_id, category_name)                       │ │
+│  │  ├── fts5_index (full-text search over all content)               │ │
+│  │  └── sqlite-vec (optional: vector embeddings for semantic search) │ │
+│  └────────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────┬────────────────────────────────────────┘
+                                 │ MediaWiki API (HTTP)
+                                 ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│         QB64-PE Wiki (MediaWiki)                                       │
+│         <https://qb64phoenix.com/qb64wiki/api.php>                       │
+│                                                                        │
+│  API Endpoints Used:                                                   │
+│  • action=query&list=allpages         → enumerate all keyword pages    │
+│  • action=query&list=categorymembers  → list pages by category         │
+│  • action=parse&page=KEYWORD          → get parsed HTML/wikitext       │
+│  • action=query&list=search&srsearch= → server-side search             │
+│                                                                        │
+│  Page Structure (consistent across keywords):                          │
+│  ┌──────────────────────────────────────────────────────────────────┐   │
+│  │  == Syntax ==                                                    │   │
+│  │  == Description ==                                               │   │
+│  │  == Parameters ==                                                │   │
+│  │  == Example(s) ==                                                │   │
+│  │  == See Also ==                                                  │   │
+│  └──────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────────┘
+"""
+print(architecture)
+
+# Show MediaWiki API examples
+
+print("=" *120)
+print("  MEDIAWIKI API EXAMPLES (ready to use)")
+print("="* 120)
+
+api_examples = [
+    ("List all pages",
+     "https://qb64phoenix.com/qb64wiki/api.php?action=query&list=allpages&aplimit=500&format=json"),
+    ("Get parsed page (e.g.,_SNDRAW)",
+     "https://qb64phoenix.com/qb64wiki/api.php?action=parse&page=_SNDRAW&format=json"),
+    ("Search for a term",
+     "https://qb64phoenix.com/qb64wiki/api.php?action=query&list=search&srsearch=dynamic+array&format=json"),
+    ("Get categories for a page",
+     "https://qb64phoenix.com/qb64wiki/api.php?action=query&titles=DIM&prop=categories&format=json"),
+    ("List pages in a category",
+     "https://qb64phoenix.com/qb64wiki/api.php?action=query&list=categorymembers&cmtitle=Category:Keywords&format=json"),
+]
+
+for title, url in api_examples:
+    print(f"\n  📡 {title}")
+    print(f"     {url}")
+
+# Show existing solutions
+
+print()
+print()
+print("=" *120)
+print("  EXISTING SOLUTIONS (ready to use today)")
+print("="* 120)
+
+existing = [
+    ("QB64PE MCP Server (GitHub)",
+     "52 tools + 6 prompts, purpose-built for QB64-PE",
+     "https://github.com/topics/qb64-pe (search for mcp-server)"),
+    ("SpecForge / language-specs-mcp",
+     "Language spec server that includes QB64-PE as a supported language",
+     "https://github.com/krisarmstrong/language-specs-mcp"),
+    ("Docs MCP Server (arabold)",
+     "Generic doc scraper with SQLite+FTS5+vector search, point at any wiki",
+     "https://playbooks.com/mcp/arabold-docs-scraper"),
+    ("MediaWiki Scraper (Apify MCP)",
+     "Dedicated MediaWiki content extractor, works on any MediaWiki site",
+     "https://apify.com/logiover/mediawiki-wiki-scraper/api/mcp"),
+    ("mcp-server-scraper",
+     "URL→clean markdown via Mozilla Readability, great for server-rendered pages",
+     "https://github.com/ofershap/mcp-server-scraper"),
+]
+
+for name, desc, url in existing:
+    print(f"\n  🔧 {name}")
+    print(f"     {desc}")
+    print(f"     {url}")
+
+print()
+print()
+print("=" *120)
+print("  QUICK-START RECOMMENDATION")
+print("="* 120)
+print("""
+  For YOUR specific use case (QB64-PE MOD/S3M player development):
+
+  IMMEDIATE (today):
+    → Use the existing QB64PE MCP server (52 tools already built)
+    → Or point the Docs MCP Server at the QB64-PE wiki and let it crawl
+
+  SHORT-TERM (if you need custom tools):
+    → Build a thin TypeScript/Python MCP server using the MediaWiki API
+    → Focus on structured keyword extraction (syntax, params, examples)
+    → Add tools specific to your workflow:
+      • get_keyword("_SNDRAW")
+      • get_keyword("_DYNAMIC")
+      • search_docs("TYPE array fields")
+      • list_keywords("Sound")
+
+  The QB64-PE wiki uses MediaWiki, which exposes a well-documented API
+  at <https://qb64phoenix.com/qb64wiki/api.php> — no scraping hacks needed.
+  Every keyword page follows a consistent structure (Syntax, Description,
+  Parameters, Examples, See Also), making structured extraction reliable.
+""")
+</code_interpreter>
+
+## Yes — It's Not Only Possible, It Already Exists
+
+Based on the search results, here's the full picture:
+
+---
+
+### 🟢 Option 1: Use What's Already Built
+
+A **dedicated QB64PE MCP server already exists on GitHub** with **52 tools and 6 prompts** specifically built for QB64-PE. It's tagged with `mcp`, `qbasic`, `qb64`, `qb64-pe`, and `mcp-server`, meaning someone has already indexed the QB64-PE ecosystem into MCP tools that a coding agent can call directly.
+
+There's also the **SpecForge / language-specs-mcp** project that explicitly lists QB64 Phoenix Edition as a supported language, positioning itself as *"the authoritative source for language syntax, standard library behavior, linter rules, formatter guidance, and idiomatic patterns"* for AI agents.
+
+---
+
+### 🟡 Option 2: Point a Generic Docs MCP Server at the Wiki
+
+Several generic documentation-indexing MCP servers would work out of the box:
+
+| Server | How It Works |
+| -------- | ------------- |
+| **Docs MCP Server (arabold)** | Indexes docs from websites/GitHub, stores in SQLite with FTS5 + vector search — just point at the QB64-PE wiki root |
+| **MediaWiki Scraper (Apify MCP)** | Purpose-built for MediaWiki sites — extracts page title, content, categories, revision data with no API key |
+| **mcp-server-scraper** | Fetches any URL, runs through Mozilla Readability, returns clean markdown — ideal for server-rendered MediaWiki pages |
+
+---
+
+### 🔴 Option 3: Build a Custom MCP Server (Maximum Control)
+
+Since the QB64-PE wiki runs on **MediaWiki**, it exposes the standard API at `https://qb64phoenix.com/qb64wiki/api.php`. This lets you:
+
+1. **Enumerate all pages**: `action=query&list=allpages`
+2. **Get parsed content**: `action=parse&page=_SNDRAW`
+3. **Search**: `action=query&list=search&srsearch=dynamic array`
+4. **List by category**: `action=query&list=categorymembers&cmtitle=Category:Keywords`
+
+Every keyword page follows a **consistent structure** (Syntax → Description → Parameters → Examples → See Also), making structured extraction highly reliable. You'd expose MCP tools like:
+
+- `get_keyword(name)` — returns syntax, description, parameters, examples
+- `search_docs(query)` — ranked full-text/semantic search results
+- `list_keywords(category)` — all keywords in a category (Sound, Graphics, etc.)
+
+---
+
+### 🎯 My Recommendation for Your Use Case
+
+Given that you're actively developing a MOD/S3M player with OPL2 emulation, SoftSynth mixing, and FFT analysis — all in pure QB64-PE — I'd recommend:
+
+1. **Start today** with the existing QB64PE MCP server (52 tools, zero setup)
+2. **If you need deeper/custom tools**, build a thin custom MCP server using the MediaWiki API — the consistent page structure makes parsing straightforward, and you can add workflow-specific tools like `get_type_syntax()` that returns `_DYNAMIC`/`_STATIC` field documentation specifically
+
+The wiki's MediaWiki backend makes this one of the **easiest possible MCP server targets** — you get structured, machine-readable data without any scraping hacks.
+
+### USER (<samuel.gomes@dell.com>)
+
+QB64PE MCP is too complex and requires the installation of nodejs. I would like to build a simple one the can search keywords, list keywords and do a generic search.
+
+### ASSISTANT (Claude Opus 4.6)
+
+Absolutely! Let me build you a lightweight, **zero-Node.js** Python MCP server that talks directly to the QB64-PE wiki's MediaWiki API. Just 3 tools, minimal dependencies.
+
+<code_interpreter type="code" lang="python">
+import os
+
+# =====================================================================================================================
+
+# File 1: The MCP Server itself
+
+# =====================================================================================================================
+
+server_py = r'''#!/usr/bin/env python3
+"""
+QB64-PE Documentation MCP Server
+A lightweight MCP server providing QB64 Phoenix Edition keyword documentation
+to AI coding agents via the Model Context Protocol.
+
+Requires: pip install mcp httpx beautifulsoup4
+
+Tools:
+
+- search_keyword  : Look up a specific QB64-PE keyword by exact or fuzzy name
+- list_keywords   : List all keywords, optionally filtered by category
+- search_docs     : Full-text search across all QB64-PE wiki documentation
+
+Uses the MediaWiki API at <https://qb64phoenix.com/qb64wiki/api.php>
+with a local SQLite cache for fast repeated lookups.
+"""
+
+import asyncio
+import json
+import logging
+import os
+import re
+import sqlite3
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+from bs4 import BeautifulSoup, Tag
+from mcp.server import Server
+from mcp.server.stdio import stdio_server
+from mcp.types import TextContent, Tool
+
+# =====================================================================================================================
+
+# Configuration
+
+# =====================================================================================================================
+
+WIKI_API_URL = "<https://qb64phoenix.com/qb64wiki/api.php>"
+WIKI_BASE_URL = "<https://qb64phoenix.com/qb64wiki/index.php>"
+CACHE_DIR = Path(os.environ.get("QB64PE_MCP_CACHE_DIR", Path.home() / ".qb64pe-mcp"))
+CACHE_DB = CACHE_DIR / "wiki_cache.db"
+CACHE_MAX_AGE_SECONDS = 86400  # 24 hours before a page is considered stale
+HTTP_TIMEOUT = 30.0
+USER_AGENT = "QB64PE-MCP-Server/1.0 (Python; MCP; +<https://qb64phoenix.com>)"
+
+# Categories to index (matches the wiki's organization)
+
+KEYWORD_CATEGORIES = [
+    "Keywords",
+    "QB64_specific",
+    "QBasic_specific",
+    "OpenGL",
+    "Sound",
+    "Graphics",
+    "File_I/O",
+    "Keyboard_Input",
+    "Mathematical_Functions",
+    "String_Functions",
+    "Memory",
+    "Metacommands",
+    "Data_Types",
+]
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("qb64pe-mcp")
+
+# =====================================================================================================================
+
+# SQLite Cache Layer
+
+# =====================================================================================================================
+
+class WikiCache:
+    """Simple SQLite cache for wiki pages with full-text search."""
+
+    def __init__(self, db_path: Path):
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(str(db_path))
+        self.conn.row_factory = sqlite3.Row
+        self._create_tables()
+
+    def _create_tables(self):
+        self.conn.executescript("""
+            CREATE TABLE IF NOT EXISTS pages (
+                title       TEXT PRIMARY KEY,
+                content     TEXT NOT NULL,
+                syntax      TEXT DEFAULT '',
+                description TEXT DEFAULT '',
+                url         TEXT DEFAULT '',
+                fetched_at  REAL NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS page_categories (
+                title    TEXT NOT NULL,
+                category TEXT NOT NULL,
+                PRIMARY KEY (title, category)
+            );
+
+            CREATE TABLE IF NOT EXISTS keyword_index (
+                title TEXT PRIMARY KEY,
+                indexed_at REAL NOT NULL
+            );
+
+            CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(
+                title, content, syntax, description,
+                content='pages',
+                content_rowid='rowid'
+            );
+
+            CREATE TRIGGER IF NOT EXISTS pages_ai AFTER INSERT ON pages BEGIN
+                INSERT INTO pages_fts(rowid, title, content, syntax, description)
+                VALUES (new.rowid, new.title, new.content, new.syntax, new.description);
+            END;
+
+            CREATE TRIGGER IF NOT EXISTS pages_ad AFTER DELETE ON pages BEGIN
+                INSERT INTO pages_fts(pages_fts, rowid, title, content, syntax, description)
+                VALUES ('delete', old.rowid, old.title, old.content, old.syntax, old.description);
+            END;
+
+            CREATE TRIGGER IF NOT EXISTS pages_au AFTER UPDATE ON pages BEGIN
+                INSERT INTO pages_fts(pages_fts, rowid, title, content, syntax, description)
+                VALUES ('delete', old.rowid, old.title, old.content, old.syntax, old.description);
+                INSERT INTO pages_fts(rowid, title, content, syntax, description)
+                VALUES (new.rowid, new.title, new.content, new.syntax, new.description);
+            END;
+        """)
+        self.conn.commit()
+
+    def get_page(self, title: str) -> dict | None:
+        row = self.conn.execute(
+            "SELECT * FROM pages WHERE title = ? COLLATE NOCASE", (title,)
+        ).fetchone()
+        if row and (time.time() - row["fetched_at"]) < CACHE_MAX_AGE_SECONDS:
+            return dict(row)
+        return None
+
+    def store_page(self, title: str, content: str, syntax: str, description: str, url: str):
+        self.conn.execute(
+            """INSERT OR REPLACE INTO pages (title, content, syntax, description, url, fetched_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (title, content, syntax, description, url, time.time()),
+        )
+        self.conn.commit()
+
+    def store_category(self, title: str, category: str):
+        self.conn.execute(
+            "INSERT OR IGNORE INTO page_categories (title, category) VALUES (?, ?)",
+            (title, category),
+        )
+        self.conn.commit()
+
+    def list_all_keywords(self) -> list[str]:
+        rows = self.conn.execute(
+            "SELECT DISTINCT title FROM pages ORDER BY title COLLATE NOCASE"
+        ).fetchall()
+        return [r["title"] for r in rows]
+
+    def list_by_category(self, category: str) -> list[str]:
+        rows = self.conn.execute(
+            "SELECT DISTINCT title FROM page_categories WHERE category LIKE ? ORDER BY title COLLATE NOCASE",
+            (f"%{category}%",),
+        ).fetchall()
+        return [r["title"] for r in rows]
+
+    def search_fts(self, query: str, limit: int = 20) -> list[dict]:
+        # FTS5 search with snippet extraction
+        try:
+            rows = self.conn.execute(
+                """SELECT title, snippet(pages_fts, 1, '>>>', '<<<', '...', 40) AS snippet,
+                          rank
+                   FROM pages_fts
+                   WHERE pages_fts MATCH ?
+                   ORDER BY rank
+                   LIMIT ?""",
+                (query, limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        except sqlite3.OperationalError:
+            # Fallback to LIKE search if FTS query syntax is invalid
+            rows = self.conn.execute(
+                """SELECT title, SUBSTR(content, 1, 200) AS snippet, 0 AS rank
+                   FROM pages
+                   WHERE content LIKE ? OR title LIKE ?
+                   ORDER BY title COLLATE NOCASE
+                   LIMIT ?""",
+                (f"%{query}%", f"%{query}%", limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def fuzzy_match(self, keyword: str, limit: int = 10) -> list[str]:
+        """Find keywords that partially match the input."""
+        # Try exact first
+        row = self.conn.execute(
+            "SELECT title FROM pages WHERE title = ? COLLATE NOCASE", (keyword,)
+        ).fetchone()
+        if row:
+            return [row["title"]]
+
+        # Try with underscore prefix (QB64-PE specific keywords)
+        row = self.conn.execute(
+            "SELECT title FROM pages WHERE title = ? COLLATE NOCASE", (f"_{keyword}",)
+        ).fetchone()
+        if row:
+            return [row["title"]]
+
+        # Try LIKE match
+        rows = self.conn.execute(
+            """SELECT title FROM pages
+               WHERE title LIKE ? COLLATE NOCASE
+               ORDER BY LENGTH(title)
+               LIMIT ?""",
+            (f"%{keyword}%", limit),
+        ).fetchall()
+        return [r["title"] for r in rows]
+
+    def get_index_age(self) -> float | None:
+        row = self.conn.execute(
+            "SELECT MIN(indexed_at) as oldest FROM keyword_index"
+        ).fetchone()
+        if row and row["oldest"]:
+            return time.time() - row["oldest"]
+        return None
+
+    def mark_indexed(self, title: str):
+        self.conn.execute(
+            "INSERT OR REPLACE INTO keyword_index (title, indexed_at) VALUES (?, ?)",
+            (title, time.time()),
+        )
+        self.conn.commit()
+
+    def page_count(self) -> int:
+        row = self.conn.execute("SELECT COUNT(*) as cnt FROM pages").fetchone()
+        return row["cnt"] if row else 0
+
+# =====================================================================================================================
+
+# MediaWiki API Client
+
+# =====================================================================================================================
+
+class WikiClient:
+    """Fetches pages from the QB64-PE MediaWiki instance."""
+
+    def __init__(self, cache: WikiCache):
+        self.cache = cache
+        self.client = httpx.AsyncClient(
+            timeout=HTTP_TIMEOUT,
+            headers={"User-Agent": USER_AGENT},
+            follow_redirects=True,
+        )
+
+    async def close(self):
+        await self.client.aclose()
+
+    async def _api_get(self, params: dict) -> dict:
+        params["format"] = "json"
+        resp = await self.client.get(WIKI_API_URL, params=params)
+        resp.raise_for_status()
+        return resp.json()
+
+    async def fetch_all_page_titles(self) -> list[str]:
+        """Get all page titles from the wiki using allpages enumeration."""
+        titles = []
+        apcontinue = None
+
+        while True:
+            params: dict[str, Any] = {
+                "action": "query",
+                "list": "allpages",
+                "aplimit": "500",
+                "apnamespace": "0",
+            }
+            if apcontinue:
+                params["apcontinue"] = apcontinue
+
+            data = await self._api_get(params)
+            pages = data.get("query", {}).get("allpages", [])
+            for p in pages:
+                title = p.get("title", "")
+                # Filter out non-keyword pages (talk pages, user pages, etc.)
+                if title and not any(
+                    title.startswith(prefix)
+                    for prefix in ["Talk:", "User:", "Template:", "Category:", "File:", "Help:", "MediaWiki:"]
+                ):
+                    titles.append(title)
+
+            if "continue" in data and "apcontinue" in data["continue"]:
+                apcontinue = data["continue"]["apcontinue"]
+            else:
+                break
+
+        return titles
+
+    async def fetch_category_members(self, category: str) -> list[str]:
+        """Get all pages in a category."""
+        titles = []
+        cmcontinue = None
+
+        while True:
+            params: dict[str, Any] = {
+                "action": "query",
+                "list": "categorymembers",
+                "cmtitle": f"Category:{category}",
+                "cmlimit": "500",
+                "cmtype": "page",
+            }
+            if cmcontinue:
+                params["cmcontinue"] = cmcontinue
+
+            data = await self._api_get(params)
+            members = data.get("query", {}).get("categorymembers", [])
+            for m in members:
+                titles.append(m.get("title", ""))
+                self.cache.store_category(m.get("title", ""), category)
+
+            if "continue" in data and "cmcontinue" in data["continue"]:
+                cmcontinue = data["continue"]["cmcontinue"]
+            else:
+                break
+
+        return titles
+
+    def _parse_page_html(self, html: str) -> tuple[str, str, str]:
+        """Extract clean text, syntax block, and description from parsed HTML."""
+        soup = BeautifulSoup(html, "html.parser")
+
+        # Remove edit links, table of contents, navigation
+        for tag in soup.find_all(["div", "span", "table"], class_=lambda c: c and any(
+            x in (c if isinstance(c, str) else " ".join(c))
+            for x in ["mw-editsection", "toc", "navbox", "mw-headline-anchor"]
+        )):
+            tag.decompose()
+
+        # Extract syntax section
+        syntax = ""
+        description = ""
+        current_section = ""
+
+        for element in soup.children if isinstance(soup, Tag) else [soup]:
+            pass  # handled below
+
+        # Walk through all elements looking for section headers
+        all_elements = list(soup.descendants) if soup else []
+        section_content: dict[str, list[str]] = {}
+        current_heading = "_intro"
+
+        for el in soup.find_all(True):
+            if el.name in ("h1", "h2", "h3", "h4"):
+                heading_text = el.get_text(strip=True)
+                current_heading = heading_text.lower()
+                section_content.setdefault(current_heading, [])
+            elif el.name in ("p", "pre", "code", "li", "dd", "dt"):
+                text = el.get_text(separator=" ", strip=True)
+                if text:
+                    section_content.setdefault(current_heading, []).append(text)
+
+        # Extract syntax
+        for key in section_content:
+            if "syntax" in key:
+                syntax = "\n".join(section_content[key])
+                break
+
+        # Extract description
+        for key in section_content:
+            if "description" in key:
+                description = "\n".join(section_content[key])
+                break
+
+        # Full content as clean text
+        full_text = soup.get_text(separator="\n", strip=True)
+
+        # Clean up excessive whitespace
+        full_text = re.sub(r"\n{3,}", "\n\n", full_text)
+
+        return full_text, syntax, description
+
+    async def fetch_page(self, title: str) -> dict | None:
+        """Fetch a single page, using cache if available."""
+        # Check cache first
+        cached = self.cache.get_page(title)
+        if cached:
+            return cached
+
+        try:
+            data = await self._api_get({
+                "action": "parse",
+                "page": title,
+                "prop": "text|categories",
+                "disabletoc": "true",
+            })
+        except (httpx.HTTPError, httpx.TimeoutException) as e:
+            logger.warning(f"Failed to fetch page '{title}': {e}")
+            return None
+
+        parse_data = data.get("parse")
+        if not parse_data:
+            return None
+
+        html = parse_data.get("text", {}).get("*", "")
+        if not html:
+            return None
+
+        content, syntax, description = self._parse_page_html(html)
+        url = f"{WIKI_BASE_URL}/{title.replace(' ', '_')}"
+
+        # Store categories
+        for cat in parse_data.get("categories", []):
+            cat_title = cat.get("*", "")
+            if cat_title:
+                self.cache.store_category(title, cat_title)
+
+        # Cache the page
+        self.cache.store_page(title, content, syntax, description, url)
+        self.cache.mark_indexed(title)
+
+        return {
+            "title": title,
+            "content": content,
+            "syntax": syntax,
+            "description": description,
+            "url": url,
+        }
+
+    async def wiki_search(self, query: str, limit: int = 20) -> list[dict]:
+        """Use MediaWiki's built-in search API."""
+        try:
+            data = await self._api_get({
+                "action": "query",
+                "list": "search",
+                "srsearch": query,
+                "srlimit": str(limit),
+                "srprop": "snippet|titlesnippet|sectionsnippet",
+            })
+        except (httpx.HTTPError, httpx.TimeoutException) as e:
+            logger.warning(f"Wiki search failed: {e}")
+            return []
+
+        results = []
+        for item in data.get("query", {}).get("search", []):
+            title = item.get("title", "")
+            snippet = BeautifulSoup(
+                item.get("snippet", ""), "html.parser"
+            ).get_text(strip=True)
+            results.append({
+                "title": title,
+                "snippet": snippet,
+                "url": f"{WIKI_BASE_URL}/{title.replace(' ', '_')}",
+            })
+
+        return results
+
+    async def ensure_index(self, force: bool = False):
+        """Build or refresh the keyword index from the wiki."""
+        index_age = self.cache.get_index_age()
+        page_count = self.cache.page_count()
+
+        # Skip if index is fresh enough and has content
+        if not force and index_age is not None and index_age < CACHE_MAX_AGE_SECONDS and page_count > 50:
+            logger.info(f"Index is fresh ({page_count} pages, {index_age:.0f}s old). Skipping rebuild.")
+            return
+
+        logger.info("Building keyword index from QB64-PE wiki...")
+
+        # Fetch all page titles
+        all_titles = await self.fetch_all_page_titles()
+        logger.info(f"Found {len(all_titles)} pages in wiki")
+
+        # Also fetch category memberships
+        for cat in KEYWORD_CATEGORIES:
+            try:
+                members = await self.fetch_category_members(cat)
+                logger.info(f"  Category '{cat}': {len(members)} pages")
+            except Exception as e:
+                logger.warning(f"  Failed to fetch category '{cat}': {e}")
+
+        # Fetch pages in batches (don't hammer the server)
+        fetched = 0
+        for title in all_titles:
+            if self.cache.get_page(title):
+                fetched += 1
+                continue
+            try:
+                await self.fetch_page(title)
+                fetched += 1
+                if fetched % 50 == 0:
+                    logger.info(f"  Fetched {fetched}/{len(all_titles)} pages...")
+                # Be polite to the server
+                await asyncio.sleep(0.1)
+            except Exception as e:
+                logger.warning(f"  Failed to fetch '{title}': {e}")
+
+        logger.info(f"Index complete: {fetched} pages cached")
+
+# =====================================================================================================================
+
+# MCP Server
+
+# =====================================================================================================================
+
+# Create the server instance
+
+app = Server("qb64pe-docs")
+
+# Global instances (initialized in main)
+
+_cache: WikiCache | None = None
+_wiki: WikiClient | None = None
+
+def get_cache() -> WikiCache:
+    global_cache
+    if _cache is None:
+        _cache = WikiCache(CACHE_DB)
+    return_cache
+
+def get_wiki() -> WikiClient:
+    global_wiki
+    if _wiki is None:
+        _wiki = WikiClient(get_cache())
+    return_wiki
+
+@app.list_tools()
+async def list_tools() -> list[Tool]:
+    """Expose three tools for QB64-PE documentation lookup."""
+    return [
+        Tool(
+            name="search_keyword",
+            description=(
+                "Look up a specific QB64-PE keyword by name. Returns the keyword's syntax, "
+                "description, usage examples, and related keywords. Use this when you know "
+                "the exact or approximate keyword name (e.g., '_SNDRAW', 'DIM', 'PRINT', "
+                "'_DYNAMIC', 'TYPE'). Handles underscore-prefixed QB64-specific keywords "
+                "automatically."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "keyword": {
+                        "type": "string",
+                        "description": (
+                            "The QB64-PE keyword to look up. Can be exact (e.g., '_SNDRAW') "
+                            "or partial (e.g., 'SNDRAW' will also find '_SNDRAW'). "
+                            "Case-insensitive."
+                        ),
+                    }
+                },
+                "required": ["keyword"],
+            },
+        ),
+        Tool(
+            name="list_keywords",
+            description=(
+                "List all QB64-PE keywords, optionally filtered by category. "
+                "Categories include: Keywords, Sound, Graphics, File_I/O, "
+                "Keyboard_Input, Mathematical_Functions, String_Functions, Memory, "
+                "Metacommands, Data_Types, QB64_specific, QBasic_specific, OpenGL. "
+                "Returns keyword names only (use search_keyword to get details)."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "type": "string",
+                        "description": (
+                            "Optional category filter. If omitted, returns all keywords. "
+                            "Examples: 'Sound', 'Graphics', 'Memory', 'QB64_specific'"
+                        ),
+                    }
+                },
+                "required": [],
+            },
+        ),
+        Tool(
+            name="search_docs",
+            description=(
+                "Full-text search across all QB64-PE documentation. Use this when you "
+                "don't know the exact keyword name, or when searching for a concept, "
+                "technique, or code pattern. Returns matching pages with relevant snippets. "
+                "Examples: 'dynamic array in TYPE', 'play sound file', 'binary file access'."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "The search query. Can be natural language or keyword-based.",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum number of results to return (default: 10, max: 30).",
+                        "default": 10,
+                    },
+                },
+                "required": ["query"],
+            },
+        ),
+    ]
+
+@app.call_tool()
+async def call_tool(name: str, arguments: dict) -> list[TextContent]:
+    """Handle tool calls."""
+    wiki = get_wiki()
+    cache = get_cache()
+
+    if name == "search_keyword":
+        return await _handle_search_keyword(wiki, cache, arguments)
+    elif name == "list_keywords":
+        return await _handle_list_keywords(wiki, cache, arguments)
+    elif name == "search_docs":
+        return await _handle_search_docs(wiki, cache, arguments)
+    else:
+        return [TextContent(type="text", text=f"Unknown tool: {name}")]
+
+async def _handle_search_keyword(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
+    keyword = args.get("keyword", "").strip()
+    if not keyword:
+        return [TextContent(type="text", text="Error: 'keyword' parameter is required.")]
+
+    # Try fuzzy matching in cache first
+    matches = cache.fuzzy_match(keyword)
+
+    if not matches:
+        # Try fetching directly from wiki
+        page = await wiki.fetch_page(keyword)
+        if not page:
+            # Try with underscore prefix
+            page = await wiki.fetch_page(f"_{keyword}")
+        if not page:
+            # Fall back to wiki search
+            search_results = await wiki.wiki_search(keyword, limit=5)
+            if search_results:
+                suggestions = "\n".join(
+                    f"  - {r['title']}: {r['snippet']}" for r in search_results
+                )
+                return [TextContent(
+                    type="text",
+                    text=f"Keyword '{keyword}' not found. Did you mean one of these?\n\n{suggestions}",
+                )]
+            return [TextContent(type="text", text=f"Keyword '{keyword}' not found in QB64-PE documentation.")]
+        matches = [page["title"]]
+
+    # Fetch the best match
+    best_title = matches[0]
+    page = cache.get_page(best_title)
+    if not page:
+        page = await wiki.fetch_page(best_title)
+
+    if not page:
+        return [TextContent(type="text", text=f"Failed to retrieve page for '{best_title}'.")]
+
+    # Format the response
+    parts = [f"# {page['title']}\n"]
+    parts.append(f"**URL:** {page['url']}\n")
+
+    if page.get("syntax"):
+        parts.append(f"## Syntax\n```\n{page['syntax']}\n```\n")
+
+    if page.get("description"):
+        parts.append(f"## Description\n{page['description']}\n")
+
+    # Include full content if syntax/description were empty
+    if not page.get("syntax") and not page.get("description"):
+        content = page.get("content", "")
+        # Truncate very long pages
+        if len(content) > 4000:
+            content = content[:4000] + "\n\n... (truncated, visit URL for full content)"
+        parts.append(f"## Content\n{content}\n")
+    else:
+        # Still include the rest of the content
+        content = page.get("content", "")
+        if len(content) > 6000:
+            content = content[:6000] + "\n\n... (truncated, visit URL for full content)"
+        parts.append(f"## Full Documentation\n{content}\n")
+
+    # Show other matches if any
+    if len(matches) > 1:
+        others = ", ".join(matches[1:6])
+        parts.append(f"\n**See also:** {others}")
+
+    return [TextContent(type="text", text="\n".join(parts))]
+
+async def _handle_list_keywords(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
+    category = args.get("category", "").strip()
+
+    # Ensure we have an index
+    if cache.page_count() < 10:
+        await wiki.ensure_index()
+
+    if category:
+        keywords = cache.list_by_category(category)
+        if not keywords:
+            # Try fetching the category from wiki
+            try:
+                members = await wiki.fetch_category_members(category)
+                keywords = members
+            except Exception:
+                pass
+
+        if not keywords:
+            available_cats = sorted(set(
+                r["category"]
+                for r in cache.conn.execute(
+                    "SELECT DISTINCT category FROM page_categories"
+                ).fetchall()
+            ))
+            cats_str = ", ".join(available_cats[:20]) if available_cats else "(none cached yet)"
+            return [TextContent(
+                type="text",
+                text=f"No keywords found in category '{category}'.\n\nAvailable categories: {cats_str}",
+            )]
+
+        header = f"# QB64-PE Keywords — Category: {category}\n\n"
+        header += f"**Count:** {len(keywords)}\n\n"
+        keyword_list = "\n".join(f"- {kw}" for kw in keywords)
+        return [TextContent(type="text", text=header + keyword_list)]
+    else:
+        keywords = cache.list_all_keywords()
+        if not keywords:
+            await wiki.ensure_index()
+            keywords = cache.list_all_keywords()
+
+        header = f"# All QB64-PE Keywords\n\n"
+        header += f"**Total count:** {len(keywords)}\n\n"
+
+        # Group alphabetically
+        groups: dict[str, list[str]] = {}
+        for kw in keywords:
+            first = kw[0].upper() if kw else "?"
+            if first == "_" and len(kw) > 1:
+                first = f"_{kw[1].upper()}"
+            groups.setdefault(first, []).append(kw)
+
+        parts = [header]
+        for letter in sorted(groups.keys()):
+            parts.append(f"## {letter}")
+            parts.append(", ".join(groups[letter]))
+            parts.append("")
+
+        return [TextContent(type="text", text="\n".join(parts))]
+
+async def _handle_search_docs(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
+    query = args.get("query", "").strip()
+    limit = min(args.get("limit", 10), 30)
+
+    if not query:
+        return [TextContent(type="text", text="Error: 'query' parameter is required.")]
+
+    results = []
+
+    # Search local cache first (FTS5)
+    if cache.page_count() > 10:
+        local_results = cache.search_fts(query, limit=limit)
+        for r in local_results:
+            results.append({
+                "title": r["title"],
+                "snippet": r.get("snippet", ""),
+                "url": f"{WIKI_BASE_URL}/{r['title'].replace(' ', '_')}",
+                "source": "cache",
+            })
+
+    # Also search the wiki API for potentially uncached results
+    wiki_results = await wiki.wiki_search(query, limit=limit)
+    seen_titles = {r["title"].lower() for r in results}
+    for r in wiki_results:
+        if r["title"].lower() not in seen_titles:
+            r["source"] = "wiki"
+            results.append(r)
+            seen_titles.add(r["title"].lower())
+
+    if not results:
+        return [TextContent(
+            type="text",
+            text=f"No results found for '{query}'. Try different search terms or check spelling.",
+        )]
+
+    # Format results
+    parts = [f"# Search Results for: {query}\n"]
+    parts.append(f"**Found:** {len(results)} result(s)\n")
+
+    for i, r in enumerate(results[:limit], 1):
+        parts.append(f"### {i}. {r['title']}")
+        if r.get("snippet"):
+            # Clean up snippet
+            snippet = re.sub(r">>>|<<<", "**", r["snippet"])
+            parts.append(f"   {snippet}")
+        parts.append(f"   🔗 {r['url']}")
+        parts.append("")
+
+    parts.append("\n*Use `search_keyword` with a specific keyword name to get full documentation.*")
+
+    return [TextContent(type="text", text="\n".join(parts))]
+
+# =====================================================================================================================
+
+# Entry Point
+
+# =====================================================================================================================
+
+async def main():
+    """Run the QB64-PE MCP server over stdio."""
+    logger.info("Starting QB64-PE Documentation MCP Server...")
+    logger.info(f"Cache directory: {CACHE_DIR}")
+
+    # Initialize cache and wiki client
+    cache = get_cache()
+    wiki = get_wiki()
+
+    # Pre-build index in background (non-blocking for first startup)
+    # The index will be built lazily on first list_keywords call if not done here
+    if cache.page_count() < 10:
+        logger.info("No cached pages found. Index will be built on first use.")
+
+    async with stdio_server() as (read_stream, write_stream):
+        await app.run(read_stream, write_stream, app.create_initialization_options())
+
+    await wiki.close()
+
+if **name** == "**main**":
+    asyncio.run(main())
+'''
+
+# =====================================================================================================================
+
+# File 2: pyproject.toml for easy installation
+
+# =====================================================================================================================
+
+pyproject_toml = '''[project]
+name = "qb64pe-mcp"
+version = "1.0.0"
+description = "QB64-PE Documentation MCP Server — search, list, and browse QB64 Phoenix Edition keywords"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=1.0.0",
+    "httpx>=0.27.0",
+    "beautifulsoup4>=4.12.0",
+]
+
+[project.scripts]
+qb64pe-mcp = "qb64pe_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+'''
+
+# =====================================================================================================================
+
+# File 3: Claude Desktop / Cursor configuration snippet
+
+# =====================================================================================================================
+
+claude_config = {
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "python",
+            "args": ["server.py"],
+            "cwd": "/path/to/qb64pe-mcp"
+        }
+    }
+}
+
+cursor_config = {
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "python",
+            "args": ["server.py"]
+        }
+    }
+}
+
+# =====================================================================================================================
+
+# File 4: README
+
+# =====================================================================================================================
+
+readme_md = '''# QB64-PE Documentation MCP Server
+
+A lightweight, **zero-Node.js** MCP server that gives AI coding agents access to the
+[QB64 Phoenix Edition Wiki](https://qb64phoenix.com/qb64wiki/index.php/Main_Page).
+
+## Features
+
+- **3 tools only** — simple, focused, no bloat
+- **Python + stdio transport** — no Node.js, no npm
+- **SQLite cache with FTS5** — fast local full-text search
+- **MediaWiki API** — live data from the official QB64-PE wiki
+- **Auto-indexing** — builds and refreshes keyword index automatically
+
+## Tools
+
+| Tool | Purpose | Example Input |
+| ------ | --------- | --------------- |
+| `search_keyword` | Look up a specific keyword | `{"keyword": "_SNDRAW"}` |
+| `list_keywords` | List all keywords or by category | `{"category": "Sound"}` |
+| `search_docs` | Full-text search across all docs | `{"query": "dynamic array TYPE"}` |
+
+## Installation
+
+```bash
+# Clone or download this directory
+cd qb64pe-mcp
+
+# Create a virtual environment (recommended)
+python -m venv .venv
+source .venv/bin/activate   # Linux/Mac
+# .venv\\Scripts\\activate  # Windows
+
+# Install dependencies
+pip install mcp httpx beautifulsoup4
+```
+
+## Usage with Claude Desktop
+
+Add to `~/.config/claude/claude_desktop_config.json` (Linux)
+or `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
+
+```json
+{
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "/path/to/qb64pe-mcp/.venv/bin/python",
+            "args": ["/path/to/qb64pe-mcp/server.py"]
+        }
+    }
+}
+```
+
+## Usage with Cursor IDE
+
+Add to `.cursor/mcp.json` in your project:
+
+```json
+{
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "python",
+            "args": ["server.py"],
+            "cwd": "/path/to/qb64pe-mcp"
+        }
+    }
+}
+```
+
+## Usage Standalone (for testing)
+
+```bash
+# Run the server directly (communicates over stdio)
+python server.py
+
+# Or test with the MCP inspector
+npx @modelcontextprotocol/inspector python server.py
+```
+
+## Cache
+
+Pages are cached in `~/.qb64pe-mcp/wiki_cache.db` (SQLite with FTS5).
+The cache refreshes automatically after 24 hours.
+
+Set `QB64PE_MCP_CACHE_DIR` environment variable to change the cache location.
+
+## Requirements
+
+- Python 3.11+
+- `mcp` — Model Context Protocol SDK
+- `httpx` — async HTTP client
+- `beautifulsoup4` — HTML parsing
+
+## License
+
+MIT
+'''
+
+# Write all files
+
+os.makedirs("qb64pe-mcp", exist_ok=True)
+with open("qb64pe-mcp/server.py", "w") as f:
+    f.write(server_py)
+with open("qb64pe-mcp/pyproject.toml", "w") as f:
+    f.write(pyproject_toml)
+with open("qb64pe-mcp/README.md", "w") as f:
+    f.write(readme_md)
+
+# Save config examples
+
+with open("qb64pe-mcp/claude_desktop_config.example.json", "w") as f:
+    json.dump(claude_config, f, indent=4)
+with open("qb64pe-mcp/cursor_mcp.example.json", "w") as f:
+    json.dump(cursor_config, f, indent=4)
+
+# =====================================================================================================================
+
+# Summary
+
+# =====================================================================================================================
+
+print("=" *90)
+print("  QB64-PE DOCUMENTATION MCP SERVER — BUILD SUMMARY")
+print("="* 90)
+
+print(f"""
+FILES GENERATED:
+  qb64pe-mcp/
+  ├── server.py                          — The MCP server ({server_py.count(chr(10))} lines)
+  ├── pyproject.toml                     — Python project metadata
+  ├── README.md                          — Setup & usage guide
+  ├── claude_desktop_config.example.json — Claude Desktop config
+  └── cursor_mcp.example.json            — Cursor IDE config
+
+DEPENDENCIES (Python only, zero Node.js):
+  ✅ mcp        — MCP protocol SDK (stdio transport)
+  ✅ httpx      — async HTTP client for MediaWiki API
+  ✅ bs4        — HTML parsing for wiki page content
+  ✅ sqlite3    — built-in, no install needed
+
+ARCHITECTURE:
+  ┌────────────────────┐     stdio (JSON-RPC)     ┌──────────────────────┐
+  │  Claude / Cursor /  │ ◄──────────────────────► │  server.py           │
+  │  Any MCP Client     │                          │  ├── WikiCache (SQLite│
+  │                     │                          │  │   + FTS5)          │
+  └────────────────────┘                           │  └── WikiClient      │
+                                                   │      (httpx → wiki)  │
+                                                   └──────────┬───────────┘
+                                                              │ HTTP
+                                                              ▼
+                                                   ┌──────────────────────┐
+                                                   │ qb64phoenix.com      │
+                                                   │ /qb64wiki/api.php    │
+                                                   └──────────────────────┘
+""")
+
+print("TOOLS EXPOSED:")
+print("-" * 90)
+tools = [
+    ("search_keyword", "Exact/fuzzy keyword lookup",
+     '{"keyword": "_SNDRAW"}',
+     "Returns: syntax, description, full docs, URL"),
+    ("list_keywords", "List all or by category",
+     '{"category": "Sound"}',
+     "Returns: keyword names grouped alphabetically"),
+    ("search_docs", "Full-text search across all docs",
+     '{"query": "dynamic array in TYPE"}',
+     "Returns: ranked results with snippets + URLs"),
+]
+
+for name, desc, example, returns in tools:
+    print(f"\n  🔧 {name}")
+    print(f"     {desc}")
+    print(f"     Example: {example}")
+    print(f"     {returns}")
+
+print(f"""
+
+QUICK START:
+
+  1. cd qb64pe-mcp
+  2. python -m venv .venv && source .venv/bin/activate
+  3. pip install mcp httpx beautifulsoup4
+  4. python server.py                    # runs over stdio
+
+  For Claude Desktop, add to config:
+  {{
+      "mcpServers": {{
+          "qb64pe-docs": {{
+              "command": "/path/to/.venv/bin/python",
+              "args": ["/path/to/server.py"]
+          }}
+      }}
+  }}
+
+HOW IT WORKS:
+  • First run: server lazily indexes the QB64-PE wiki via MediaWiki API
+  • Pages cached in ~/.qb64pe-mcp/wiki_cache.db (SQLite + FTS5)
+  • Subsequent runs: instant lookups from cache (refreshes after 24h)
+  • search_docs uses both local FTS5 AND live wiki search API
+  • search_keyword does fuzzy matching + auto-underscore-prefix for QB64 keywords
+
+CACHE DETAILS:
+  • Location: ~/.qb64pe-mcp/wiki_cache.db (configurable via QB64PE_MCP_CACHE_DIR)
+  • Full-text search via SQLite FTS5 (no external search engine needed)
+  • Triggers keep FTS index in sync automatically
+  • 24-hour TTL per page, full re-index on demand
+""")
+
+# Verify the server code is syntactically valid Python
+
+print("VALIDATION:")
+try:
+    compile(server_py, "server.py", "exec")
+    print("  ✅ server.py — valid Python syntax")
+except SyntaxError as e:
+    print(f"  ❌ server.py — syntax error: {e}")
+
+print()
+print("=" * 90)
+</code_interpreter>
+
+## What Was Built
+
+Based on the search results confirming that MCP is **protocol-agnostic** and Python works perfectly as an alternative to Node.js, I've built you a complete, lightweight QB64-PE documentation MCP server with exactly the three tools you asked for.
+
+### Why This Approach Works
+
+The search results confirm several key points that shaped this design:
+
+1. **No Node.js required** — MCP communication uses JSON-RPC over stdio regardless of implementation language, so Python with the `mcp` SDK works identically [5]
+
+2. **The QB64-PE wiki uses MediaWiki** — which exposes a well-documented API at `api.php` for enumerating all pages, fetching parsed content, searching, and listing category members. The wiki organizes keywords alphabetically and by usage category (Sound, Graphics, etc.) [5]
+
+3. **Minimal tool design** — The search results emphasize that with fewer tools *"there is no ambiguity or risk of confusing it with others — the tool's purpose is clearly defined"*. Three tools is the sweet spot for your use case.
+
+### The Three Tools
+
+| Tool | What It Does |
+| ------ | ------------- |
+| **`search_keyword`** | Look up `_SNDRAW`, `DIM`, `TYPE`, etc. by exact or fuzzy name. Auto-handles the underscore prefix for QB64-specific keywords. Returns syntax, description, examples, URL. |
+| **`list_keywords`** | List all keywords or filter by category (`Sound`, `Graphics`, `Memory`, `QB64_specific`, etc.). Matches the wiki's existing organization. |
+| **`search_docs`** | Full-text search using both local **SQLite FTS5** and the live **MediaWiki search API**. Find concepts like *"dynamic array in TYPE"* or *"binary file access"*. |
+
+### Key Design Decisions
+
+- **SQLite + FTS5 cache** — Pages are cached locally with full-text search triggers, so repeated lookups are instant. No external search engine needed.
+- **Lazy indexing** — The first `list_keywords` call triggers a full wiki crawl via the MediaWiki `allpages` API. Subsequent runs use cache (24-hour TTL) [5].
+- **Polite crawling** — 100ms delay between page fetches to avoid hammering the wiki server.
+- **Fuzzy matching** — `search_keyword("SNDRAW")` automatically finds `_SNDRAW` by trying underscore-prefix and LIKE matching.
+
+### Setup (< 2 minutes)
+
+```bash
+cd qb64pe-mcp
+python -m venv .venv && source .venv/bin/activate
+pip install mcp httpx beautifulsoup4
+python server.py
+```
+
+Then point Claude Desktop or Cursor at it using the provided config examples. That's it — no Node.js, no npm, no build step!
+
+### USER (<samuel.gomes@dell.com>)
+
+Nice. Can you put all the mcp  project files in a .zip and share it with me?
+
+### ASSISTANT (Claude Opus 4.6)
+
+<details type="reasoning" done="true" duration="0" label="Thinking">
+<summary>Thinking for 0 seconds</summary>
+&gt; The user is asking me to package the MCP server project files into a .zip file and share it with them. Let me create the zip file with all the project files that were generated in the previous conversation turn.
+</details>
+Sure! Let me package all the MCP server project files into a zip for you.
+
+<code_interpreter type="code" lang="python">
+import zipfile
+import os
+import json
+
+# =====================================================================================================================
+
+# All project files content
+
+# =====================================================================================================================
+
+server_py = r'''#!/usr/bin/env python3
+"""
+QB64-PE Documentation MCP Server
+A lightweight MCP server providing QB64 Phoenix Edition keyword documentation
+to AI coding agents via the Model Context Protocol.
+
+Requires: pip install mcp httpx beautifulsoup4
+
+Tools:
+
+- search_keyword  : Look up a specific QB64-PE keyword by exact or fuzzy name
+- list_keywords   : List all keywords, optionally filtered by category
+- search_docs     : Full-text search across all QB64-PE wiki documentation
+
+Uses the MediaWiki API at <https://qb64phoenix.com/qb64wiki/api.php>
+with a local SQLite cache for fast repeated lookups.
+"""
+
+import asyncio
+import json
+import logging
+import os
+import re
+import sqlite3
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+from bs4 import BeautifulSoup, Tag
+from mcp.server import Server
+from mcp.server.stdio import stdio_server
+from mcp.types import TextContent, Tool
+
+# =====================================================================================================================
+
+# Configuration
+
+# =====================================================================================================================
+
+WIKI_API_URL = "<https://qb64phoenix.com/qb64wiki/api.php>"
+WIKI_BASE_URL = "<https://qb64phoenix.com/qb64wiki/index.php>"
+CACHE_DIR = Path(os.environ.get("QB64PE_MCP_CACHE_DIR", Path.home() / ".qb64pe-mcp"))
+CACHE_DB = CACHE_DIR / "wiki_cache.db"
+CACHE_MAX_AGE_SECONDS = 86400  # 24 hours before a page is considered stale
+HTTP_TIMEOUT = 30.0
+USER_AGENT = "QB64PE-MCP-Server/1.0 (Python; MCP; +<https://qb64phoenix.com>)"
+
+# Categories to index (matches the wiki's organization)
+
+KEYWORD_CATEGORIES = [
+    "Keywords",
+    "QB64_specific",
+    "QBasic_specific",
+    "OpenGL",
+    "Sound",
+    "Graphics",
+    "File_I/O",
+    "Keyboard_Input",
+    "Mathematical_Functions",
+    "String_Functions",
+    "Memory",
+    "Metacommands",
+    "Data_Types",
+]
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("qb64pe-mcp")
+
+# =====================================================================================================================
+
+# SQLite Cache Layer
+
+# =====================================================================================================================
+
+class WikiCache:
+    """Simple SQLite cache for wiki pages with full-text search."""
+
+    def __init__(self, db_path: Path):
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(str(db_path))
+        self.conn.row_factory = sqlite3.Row
+        self._create_tables()
+
+    def _create_tables(self):
+        self.conn.executescript("""
+            CREATE TABLE IF NOT EXISTS pages (
+                title       TEXT PRIMARY KEY,
+                content     TEXT NOT NULL,
+                syntax      TEXT DEFAULT '',
+                description TEXT DEFAULT '',
+                url         TEXT DEFAULT '',
+                fetched_at  REAL NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS page_categories (
+                title    TEXT NOT NULL,
+                category TEXT NOT NULL,
+                PRIMARY KEY (title, category)
+            );
+
+            CREATE TABLE IF NOT EXISTS keyword_index (
+                title TEXT PRIMARY KEY,
+                indexed_at REAL NOT NULL
+            );
+
+            CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(
+                title, content, syntax, description,
+                content='pages',
+                content_rowid='rowid'
+            );
+
+            CREATE TRIGGER IF NOT EXISTS pages_ai AFTER INSERT ON pages BEGIN
+                INSERT INTO pages_fts(rowid, title, content, syntax, description)
+                VALUES (new.rowid, new.title, new.content, new.syntax, new.description);
+            END;
+
+            CREATE TRIGGER IF NOT EXISTS pages_ad AFTER DELETE ON pages BEGIN
+                INSERT INTO pages_fts(pages_fts, rowid, title, content, syntax, description)
+                VALUES ('delete', old.rowid, old.title, old.content, old.syntax, old.description);
+            END;
+
+            CREATE TRIGGER IF NOT EXISTS pages_au AFTER UPDATE ON pages BEGIN
+                INSERT INTO pages_fts(pages_fts, rowid, title, content, syntax, description)
+                VALUES ('delete', old.rowid, old.title, old.content, old.syntax, old.description);
+                INSERT INTO pages_fts(rowid, title, content, syntax, description)
+                VALUES (new.rowid, new.title, new.content, new.syntax, new.description);
+            END;
+        """)
+        self.conn.commit()
+
+    def get_page(self, title: str) -> dict | None:
+        row = self.conn.execute(
+            "SELECT * FROM pages WHERE title = ? COLLATE NOCASE", (title,)
+        ).fetchone()
+        if row and (time.time() - row["fetched_at"]) < CACHE_MAX_AGE_SECONDS:
+            return dict(row)
+        return None
+
+    def store_page(self, title: str, content: str, syntax: str, description: str, url: str):
+        self.conn.execute(
+            """INSERT OR REPLACE INTO pages (title, content, syntax, description, url, fetched_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (title, content, syntax, description, url, time.time()),
+        )
+        self.conn.commit()
+
+    def store_category(self, title: str, category: str):
+        self.conn.execute(
+            "INSERT OR IGNORE INTO page_categories (title, category) VALUES (?, ?)",
+            (title, category),
+        )
+        self.conn.commit()
+
+    def list_all_keywords(self) -> list[str]:
+        rows = self.conn.execute(
+            "SELECT DISTINCT title FROM pages ORDER BY title COLLATE NOCASE"
+        ).fetchall()
+        return [r["title"] for r in rows]
+
+    def list_by_category(self, category: str) -> list[str]:
+        rows = self.conn.execute(
+            "SELECT DISTINCT title FROM page_categories WHERE category LIKE ? ORDER BY title COLLATE NOCASE",
+            (f"%{category}%",),
+        ).fetchall()
+        return [r["title"] for r in rows]
+
+    def search_fts(self, query: str, limit: int = 20) -> list[dict]:
+        try:
+            rows = self.conn.execute(
+                """SELECT title, snippet(pages_fts, 1, '>>>', '<<<', '...', 40) AS snippet,
+                          rank
+                   FROM pages_fts
+                   WHERE pages_fts MATCH ?
+                   ORDER BY rank
+                   LIMIT ?""",
+                (query, limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        except sqlite3.OperationalError:
+            rows = self.conn.execute(
+                """SELECT title, SUBSTR(content, 1, 200) AS snippet, 0 AS rank
+                   FROM pages
+                   WHERE content LIKE ? OR title LIKE ?
+                   ORDER BY title COLLATE NOCASE
+                   LIMIT ?""",
+                (f"%{query}%", f"%{query}%", limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def fuzzy_match(self, keyword: str, limit: int = 10) -> list[str]:
+        """Find keywords that partially match the input."""
+        row = self.conn.execute(
+            "SELECT title FROM pages WHERE title = ? COLLATE NOCASE", (keyword,)
+        ).fetchone()
+        if row:
+            return [row["title"]]
+
+        row = self.conn.execute(
+            "SELECT title FROM pages WHERE title = ? COLLATE NOCASE", (f"_{keyword}",)
+        ).fetchone()
+        if row:
+            return [row["title"]]
+
+        rows = self.conn.execute(
+            """SELECT title FROM pages
+               WHERE title LIKE ? COLLATE NOCASE
+               ORDER BY LENGTH(title)
+               LIMIT ?""",
+            (f"%{keyword}%", limit),
+        ).fetchall()
+        return [r["title"] for r in rows]
+
+    def get_index_age(self) -> float | None:
+        row = self.conn.execute(
+            "SELECT MIN(indexed_at) as oldest FROM keyword_index"
+        ).fetchone()
+        if row and row["oldest"]:
+            return time.time() - row["oldest"]
+        return None
+
+    def mark_indexed(self, title: str):
+        self.conn.execute(
+            "INSERT OR REPLACE INTO keyword_index (title, indexed_at) VALUES (?, ?)",
+            (title, time.time()),
+        )
+        self.conn.commit()
+
+    def page_count(self) -> int:
+        row = self.conn.execute("SELECT COUNT(*) as cnt FROM pages").fetchone()
+        return row["cnt"] if row else 0
+
+# =====================================================================================================================
+
+# MediaWiki API Client
+
+# =====================================================================================================================
+
+class WikiClient:
+    """Fetches pages from the QB64-PE MediaWiki instance."""
+
+    def __init__(self, cache: WikiCache):
+        self.cache = cache
+        self.client = httpx.AsyncClient(
+            timeout=HTTP_TIMEOUT,
+            headers={"User-Agent": USER_AGENT},
+            follow_redirects=True,
+        )
+
+    async def close(self):
+        await self.client.aclose()
+
+    async def _api_get(self, params: dict) -> dict:
+        params["format"] = "json"
+        resp = await self.client.get(WIKI_API_URL, params=params)
+        resp.raise_for_status()
+        return resp.json()
+
+    async def fetch_all_page_titles(self) -> list[str]:
+        """Get all page titles from the wiki using allpages enumeration."""
+        titles = []
+        apcontinue = None
+
+        while True:
+            params: dict[str, Any] = {
+                "action": "query",
+                "list": "allpages",
+                "aplimit": "500",
+                "apnamespace": "0",
+            }
+            if apcontinue:
+                params["apcontinue"] = apcontinue
+
+            data = await self._api_get(params)
+            pages = data.get("query", {}).get("allpages", [])
+            for p in pages:
+                title = p.get("title", "")
+                if title and not any(
+                    title.startswith(prefix)
+                    for prefix in ["Talk:", "User:", "Template:", "Category:", "File:", "Help:", "MediaWiki:"]
+                ):
+                    titles.append(title)
+
+            if "continue" in data and "apcontinue" in data["continue"]:
+                apcontinue = data["continue"]["apcontinue"]
+            else:
+                break
+
+        return titles
+
+    async def fetch_category_members(self, category: str) -> list[str]:
+        """Get all pages in a category."""
+        titles = []
+        cmcontinue = None
+
+        while True:
+            params: dict[str, Any] = {
+                "action": "query",
+                "list": "categorymembers",
+                "cmtitle": f"Category:{category}",
+                "cmlimit": "500",
+                "cmtype": "page",
+            }
+            if cmcontinue:
+                params["cmcontinue"] = cmcontinue
+
+            data = await self._api_get(params)
+            members = data.get("query", {}).get("categorymembers", [])
+            for m in members:
+                titles.append(m.get("title", ""))
+                self.cache.store_category(m.get("title", ""), category)
+
+            if "continue" in data and "cmcontinue" in data["continue"]:
+                cmcontinue = data["continue"]["cmcontinue"]
+            else:
+                break
+
+        return titles
+
+    def _parse_page_html(self, html: str) -> tuple[str, str, str]:
+        """Extract clean text, syntax block, and description from parsed HTML."""
+        soup = BeautifulSoup(html, "html.parser")
+
+        for tag in soup.find_all(["div", "span", "table"], class_=lambda c: c and any(
+            x in (c if isinstance(c, str) else " ".join(c))
+            for x in ["mw-editsection", "toc", "navbox", "mw-headline-anchor"]
+        )):
+            tag.decompose()
+
+        syntax = ""
+        description = ""
+
+        section_content: dict[str, list[str]] = {}
+        current_heading = "_intro"
+
+        for el in soup.find_all(True):
+            if el.name in ("h1", "h2", "h3", "h4"):
+                heading_text = el.get_text(strip=True)
+                current_heading = heading_text.lower()
+                section_content.setdefault(current_heading, [])
+            elif el.name in ("p", "pre", "code", "li", "dd", "dt"):
+                text = el.get_text(separator=" ", strip=True)
+                if text:
+                    section_content.setdefault(current_heading, []).append(text)
+
+        for key in section_content:
+            if "syntax" in key:
+                syntax = "\n".join(section_content[key])
+                break
+
+        for key in section_content:
+            if "description" in key:
+                description = "\n".join(section_content[key])
+                break
+
+        full_text = soup.get_text(separator="\n", strip=True)
+        full_text = re.sub(r"\n{3,}", "\n\n", full_text)
+
+        return full_text, syntax, description
+
+    async def fetch_page(self, title: str) -> dict | None:
+        """Fetch a single page, using cache if available."""
+        cached = self.cache.get_page(title)
+        if cached:
+            return cached
+
+        try:
+            data = await self._api_get({
+                "action": "parse",
+                "page": title,
+                "prop": "text|categories",
+                "disabletoc": "true",
+            })
+        except (httpx.HTTPError, httpx.TimeoutException) as e:
+            logger.warning(f"Failed to fetch page '{title}': {e}")
+            return None
+
+        parse_data = data.get("parse")
+        if not parse_data:
+            return None
+
+        html = parse_data.get("text", {}).get("*", "")
+        if not html:
+            return None
+
+        content, syntax, description = self._parse_page_html(html)
+        url = f"{WIKI_BASE_URL}/{title.replace(' ', '_')}"
+
+        for cat in parse_data.get("categories", []):
+            cat_title = cat.get("*", "")
+            if cat_title:
+                self.cache.store_category(title, cat_title)
+
+        self.cache.store_page(title, content, syntax, description, url)
+        self.cache.mark_indexed(title)
+
+        return {
+            "title": title,
+            "content": content,
+            "syntax": syntax,
+            "description": description,
+            "url": url,
+        }
+
+    async def wiki_search(self, query: str, limit: int = 20) -> list[dict]:
+        """Use MediaWiki's built-in search API."""
+        try:
+            data = await self._api_get({
+                "action": "query",
+                "list": "search",
+                "srsearch": query,
+                "srlimit": str(limit),
+                "srprop": "snippet|titlesnippet|sectionsnippet",
+            })
+        except (httpx.HTTPError, httpx.TimeoutException) as e:
+            logger.warning(f"Wiki search failed: {e}")
+            return []
+
+        results = []
+        for item in data.get("query", {}).get("search", []):
+            title = item.get("title", "")
+            snippet = BeautifulSoup(
+                item.get("snippet", ""), "html.parser"
+            ).get_text(strip=True)
+            results.append({
+                "title": title,
+                "snippet": snippet,
+                "url": f"{WIKI_BASE_URL}/{title.replace(' ', '_')}",
+            })
+
+        return results
+
+    async def ensure_index(self, force: bool = False):
+        """Build or refresh the keyword index from the wiki."""
+        index_age = self.cache.get_index_age()
+        page_count = self.cache.page_count()
+
+        if not force and index_age is not None and index_age < CACHE_MAX_AGE_SECONDS and page_count > 50:
+            logger.info(f"Index is fresh ({page_count} pages, {index_age:.0f}s old). Skipping rebuild.")
+            return
+
+        logger.info("Building keyword index from QB64-PE wiki...")
+
+        all_titles = await self.fetch_all_page_titles()
+        logger.info(f"Found {len(all_titles)} pages in wiki")
+
+        for cat in KEYWORD_CATEGORIES:
+            try:
+                members = await self.fetch_category_members(cat)
+                logger.info(f"  Category '{cat}': {len(members)} pages")
+            except Exception as e:
+                logger.warning(f"  Failed to fetch category '{cat}': {e}")
+
+        fetched = 0
+        for title in all_titles:
+            if self.cache.get_page(title):
+                fetched += 1
+                continue
+            try:
+                await self.fetch_page(title)
+                fetched += 1
+                if fetched % 50 == 0:
+                    logger.info(f"  Fetched {fetched}/{len(all_titles)} pages...")
+                await asyncio.sleep(0.1)
+            except Exception as e:
+                logger.warning(f"  Failed to fetch '{title}': {e}")
+
+        logger.info(f"Index complete: {fetched} pages cached")
+
+# =====================================================================================================================
+
+# MCP Server
+
+# =====================================================================================================================
+
+app = Server("qb64pe-docs")
+
+_cache: WikiCache | None = None
+_wiki: WikiClient | None = None
+
+def get_cache() -> WikiCache:
+    global_cache
+    if _cache is None:
+        _cache = WikiCache(CACHE_DB)
+    return_cache
+
+def get_wiki() -> WikiClient:
+    global_wiki
+    if _wiki is None:
+        _wiki = WikiClient(get_cache())
+    return_wiki
+
+@app.list_tools()
+async def list_tools() -> list[Tool]:
+    """Expose three tools for QB64-PE documentation lookup."""
+    return [
+        Tool(
+            name="search_keyword",
+            description=(
+                "Look up a specific QB64-PE keyword by name. Returns the keyword's syntax, "
+                "description, usage examples, and related keywords. Use this when you know "
+                "the exact or approximate keyword name (e.g., '_SNDRAW', 'DIM', 'PRINT', "
+                "'_DYNAMIC', 'TYPE'). Handles underscore-prefixed QB64-specific keywords "
+                "automatically."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "keyword": {
+                        "type": "string",
+                        "description": (
+                            "The QB64-PE keyword to look up. Can be exact (e.g., '_SNDRAW') "
+                            "or partial (e.g., 'SNDRAW' will also find '_SNDRAW'). "
+                            "Case-insensitive."
+                        ),
+                    }
+                },
+                "required": ["keyword"],
+            },
+        ),
+        Tool(
+            name="list_keywords",
+            description=(
+                "List all QB64-PE keywords, optionally filtered by category. "
+                "Categories include: Keywords, Sound, Graphics, File_I/O, "
+                "Keyboard_Input, Mathematical_Functions, String_Functions, Memory, "
+                "Metacommands, Data_Types, QB64_specific, QBasic_specific, OpenGL. "
+                "Returns keyword names only (use search_keyword to get details)."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "type": "string",
+                        "description": (
+                            "Optional category filter. If omitted, returns all keywords. "
+                            "Examples: 'Sound', 'Graphics', 'Memory', 'QB64_specific'"
+                        ),
+                    }
+                },
+                "required": [],
+            },
+        ),
+        Tool(
+            name="search_docs",
+            description=(
+                "Full-text search across all QB64-PE documentation. Use this when you "
+                "don't know the exact keyword name, or when searching for a concept, "
+                "technique, or code pattern. Returns matching pages with relevant snippets. "
+                "Examples: 'dynamic array in TYPE', 'play sound file', 'binary file access'."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "The search query. Can be natural language or keyword-based.",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum number of results to return (default: 10, max: 30).",
+                        "default": 10,
+                    },
+                },
+                "required": ["query"],
+            },
+        ),
+    ]
+
+@app.call_tool()
+async def call_tool(name: str, arguments: dict) -> list[TextContent]:
+    """Handle tool calls."""
+    wiki = get_wiki()
+    cache = get_cache()
+
+    if name == "search_keyword":
+        return await _handle_search_keyword(wiki, cache, arguments)
+    elif name == "list_keywords":
+        return await _handle_list_keywords(wiki, cache, arguments)
+    elif name == "search_docs":
+        return await _handle_search_docs(wiki, cache, arguments)
+    else:
+        return [TextContent(type="text", text=f"Unknown tool: {name}")]
+
+async def _handle_search_keyword(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
+    keyword = args.get("keyword", "").strip()
+    if not keyword:
+        return [TextContent(type="text", text="Error: 'keyword' parameter is required.")]
+
+    matches = cache.fuzzy_match(keyword)
+
+    if not matches:
+        page = await wiki.fetch_page(keyword)
+        if not page:
+            page = await wiki.fetch_page(f"_{keyword}")
+        if not page:
+            search_results = await wiki.wiki_search(keyword, limit=5)
+            if search_results:
+                suggestions = "\n".join(
+                    f"  - {r['title']}: {r['snippet']}" for r in search_results
+                )
+                return [TextContent(
+                    type="text",
+                    text=f"Keyword '{keyword}' not found. Did you mean one of these?\n\n{suggestions}",
+                )]
+            return [TextContent(type="text", text=f"Keyword '{keyword}' not found in QB64-PE documentation.")]
+        matches = [page["title"]]
+
+    best_title = matches[0]
+    page = cache.get_page(best_title)
+    if not page:
+        page = await wiki.fetch_page(best_title)
+
+    if not page:
+        return [TextContent(type="text", text=f"Failed to retrieve page for '{best_title}'.")]
+
+    parts = [f"# {page['title']}\n"]
+    parts.append(f"**URL:** {page['url']}\n")
+
+    if page.get("syntax"):
+        parts.append(f"## Syntax\n```\n{page['syntax']}\n```\n")
+
+    if page.get("description"):
+        parts.append(f"## Description\n{page['description']}\n")
+
+    if not page.get("syntax") and not page.get("description"):
+        content = page.get("content", "")
+        if len(content) > 4000:
+            content = content[:4000] + "\n\n... (truncated, visit URL for full content)"
+        parts.append(f"## Content\n{content}\n")
+    else:
+        content = page.get("content", "")
+        if len(content) > 6000:
+            content = content[:6000] + "\n\n... (truncated, visit URL for full content)"
+        parts.append(f"## Full Documentation\n{content}\n")
+
+    if len(matches) > 1:
+        others = ", ".join(matches[1:6])
+        parts.append(f"\n**See also:** {others}")
+
+    return [TextContent(type="text", text="\n".join(parts))]
+
+async def _handle_list_keywords(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
+    category = args.get("category", "").strip()
+
+    if cache.page_count() < 10:
+        await wiki.ensure_index()
+
+    if category:
+        keywords = cache.list_by_category(category)
+        if not keywords:
+            try:
+                members = await wiki.fetch_category_members(category)
+                keywords = members
+            except Exception:
+                pass
+
+        if not keywords:
+            available_cats = sorted(set(
+                r["category"]
+                for r in cache.conn.execute(
+                    "SELECT DISTINCT category FROM page_categories"
+                ).fetchall()
+            ))
+            cats_str = ", ".join(available_cats[:20]) if available_cats else "(none cached yet)"
+            return [TextContent(
+                type="text",
+                text=f"No keywords found in category '{category}'.\n\nAvailable categories: {cats_str}",
+            )]
+
+        header = f"# QB64-PE Keywords - Category: {category}\n\n"
+        header += f"**Count:** {len(keywords)}\n\n"
+        keyword_list = "\n".join(f"- {kw}" for kw in keywords)
+        return [TextContent(type="text", text=header + keyword_list)]
+    else:
+        keywords = cache.list_all_keywords()
+        if not keywords:
+            await wiki.ensure_index()
+            keywords = cache.list_all_keywords()
+
+        header = f"# All QB64-PE Keywords\n\n"
+        header += f"**Total count:** {len(keywords)}\n\n"
+
+        groups: dict[str, list[str]] = {}
+        for kw in keywords:
+            first = kw[0].upper() if kw else "?"
+            if first == "_" and len(kw) > 1:
+                first = f"_{kw[1].upper()}"
+            groups.setdefault(first, []).append(kw)
+
+        parts = [header]
+        for letter in sorted(groups.keys()):
+            parts.append(f"## {letter}")
+            parts.append(", ".join(groups[letter]))
+            parts.append("")
+
+        return [TextContent(type="text", text="\n".join(parts))]
+
+async def _handle_search_docs(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
+    query = args.get("query", "").strip()
+    limit = min(args.get("limit", 10), 30)
+
+    if not query:
+        return [TextContent(type="text", text="Error: 'query' parameter is required.")]
+
+    results = []
+
+    if cache.page_count() > 10:
+        local_results = cache.search_fts(query, limit=limit)
+        for r in local_results:
+            results.append({
+                "title": r["title"],
+                "snippet": r.get("snippet", ""),
+                "url": f"{WIKI_BASE_URL}/{r['title'].replace(' ', '_')}",
+                "source": "cache",
+            })
+
+    wiki_results = await wiki.wiki_search(query, limit=limit)
+    seen_titles = {r["title"].lower() for r in results}
+    for r in wiki_results:
+        if r["title"].lower() not in seen_titles:
+            r["source"] = "wiki"
+            results.append(r)
+            seen_titles.add(r["title"].lower())
+
+    if not results:
+        return [TextContent(
+            type="text",
+            text=f"No results found for '{query}'. Try different search terms or check spelling.",
+        )]
+
+    parts = [f"# Search Results for: {query}\n"]
+    parts.append(f"**Found:** {len(results)} result(s)\n")
+
+    for i, r in enumerate(results[:limit], 1):
+        parts.append(f"### {i}. {r['title']}")
+        if r.get("snippet"):
+            snippet = re.sub(r">>>|<<<", "**", r["snippet"])
+            parts.append(f"   {snippet}")
+        parts.append(f"   URL: {r['url']}")
+        parts.append("")
+
+    parts.append("\n*Use `search_keyword` with a specific keyword name to get full documentation.*")
+
+    return [TextContent(type="text", text="\n".join(parts))]
+
+# =====================================================================================================================
+
+# Entry Point
+
+# =====================================================================================================================
+
+async def main():
+    """Run the QB64-PE MCP server over stdio."""
+    logger.info("Starting QB64-PE Documentation MCP Server...")
+    logger.info(f"Cache directory: {CACHE_DIR}")
+
+    cache = get_cache()
+    wiki = get_wiki()
+
+    if cache.page_count() < 10:
+        logger.info("No cached pages found. Index will be built on first use.")
+
+    async with stdio_server() as (read_stream, write_stream):
+        await app.run(read_stream, write_stream, app.create_initialization_options())
+
+    await wiki.close()
+
+if **name** == "**main**":
+    asyncio.run(main())
+'''
+
+pyproject_toml = '''[project]
+name = "qb64pe-mcp"
+version = "1.0.0"
+description = "QB64-PE Documentation MCP Server - search, list, and browse QB64 Phoenix Edition keywords"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=1.0.0",
+    "httpx>=0.27.0",
+    "beautifulsoup4>=4.12.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+'''
+
+requirements_txt = '''mcp>=1.0.0
+httpx>=0.27.0
+beautifulsoup4>=4.12.0
+'''
+
+readme_md = '''# QB64-PE Documentation MCP Server
+
+A lightweight, **zero-Node.js** MCP server that gives AI coding agents access to the
+[QB64 Phoenix Edition Wiki](https://qb64phoenix.com/qb64wiki/index.php/Main_Page).
+
+## Features
+
+- **3 tools only** — simple, focused, no bloat
+- **Python + stdio transport** — no Node.js, no npm
+- **SQLite cache with FTS5** — fast local full-text search
+- **MediaWiki API** — live data from the official QB64-PE wiki
+- **Auto-indexing** — builds and refreshes keyword index automatically
+
+## Tools
+
+| Tool | Purpose | Example Input |
+| ------ | --------- | --------------- |
+| `search_keyword` | Look up a specific keyword | `{"keyword": "_SNDRAW"}` |
+| `list_keywords` | List all keywords or by category | `{"category": "Sound"}` |
+| `search_docs` | Full-text search across all docs | `{"query": "dynamic array TYPE"}` |
+
+## Installation
+
+```bash
+# Clone or download and extract the zip
+cd qb64pe-mcp
+
+# Create a virtual environment (recommended)
+python -m venv .venv
+source .venv/bin/activate   # Linux/Mac
+# .venv\\Scripts\\activate  # Windows
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+## Usage with Claude Desktop
+
+Add to your Claude Desktop config file:
+
+**Linux:** `~/.config/claude/claude_desktop_config.json`
+**macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
+**Windows:** `%APPDATA%\\Claude\\claude_desktop_config.json`
+
+```json
+{
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "/path/to/qb64pe-mcp/.venv/bin/python",
+            "args": ["/path/to/qb64pe-mcp/server.py"]
+        }
+    }
+}
+```
+
+## Usage with Cursor IDE
+
+Add to `.cursor/mcp.json` in your project root:
+
+```json
+{
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "python",
+            "args": ["server.py"],
+            "cwd": "/path/to/qb64pe-mcp"
+        }
+    }
+}
+```
+
+## Usage with VS Code + Continue
+
+Add to your Continue configuration:
+
+```json
+{
+    "experimental": {
+        "modelContextProtocolServers": [
+            {
+                "transport": {
+                    "type": "stdio",
+                    "command": "python",
+                    "args": ["server.py"],
+                    "cwd": "/path/to/qb64pe-mcp"
+                }
+            }
+        ]
+    }
+}
+```
+
+## Testing Standalone
+
+```bash
+# Run the server directly (communicates over stdio)
+python server.py
+
+# Or test with the MCP inspector (requires npx)
+npx @modelcontextprotocol/inspector python server.py
+```
+
+## Cache
+
+- Pages are cached in `~/.qb64pe-mcp/wiki_cache.db` (SQLite with FTS5)
+- Cache refreshes automatically after 24 hours
+- Set `QB64PE_MCP_CACHE_DIR` environment variable to change location
+- First `list_keywords` call triggers full wiki indexing (~2-5 minutes)
+- Subsequent startups use cached data instantly
+
+## How It Works
+
+```
+AI Agent (Claude, Cursor, etc.)
+    |
+    | MCP Protocol (JSON-RPC over stdio)
+    v
+server.py
+    |-- WikiCache (SQLite + FTS5 full-text search)
+    |-- WikiClient (httpx async HTTP)
+    |
+    | MediaWiki API (HTTP)
+    v
+qb64phoenix.com/qb64wiki/api.php
+```
+
+1. Agent calls a tool (e.g., `search_keyword({"keyword": "_SNDRAW"})`)
+2. Server checks SQLite cache first
+3. If not cached or stale, fetches from wiki via MediaWiki API
+4. Parses HTML, extracts syntax/description/examples
+5. Caches result and returns structured response to agent
+
+## Requirements
+
+- Python 3.11+
+- `mcp` — Model Context Protocol SDK
+- `httpx` — async HTTP client
+- `beautifulsoup4` — HTML parsing
+- `sqlite3` — built-in, no install needed
+
+## License
+
+MIT
+'''
+
+claude_config = {
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "/path/to/qb64pe-mcp/.venv/bin/python",
+            "args": ["/path/to/qb64pe-mcp/server.py"]
+        }
+    }
+}
+
+cursor_config = {
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "python",
+            "args": ["server.py"],
+            "cwd": "/path/to/qb64pe-mcp"
+        }
+    }
+}
+
+# =====================================================================================================================
+
+# Create the ZIP
+
+# =====================================================================================================================
+
+zip_path = "qb64pe-mcp.zip"
+
+with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+    zf.writestr("qb64pe-mcp/server.py", server_py)
+    zf.writestr("qb64pe-mcp/pyproject.toml", pyproject_toml)
+    zf.writestr("qb64pe-mcp/requirements.txt", requirements_txt)
+    zf.writestr("qb64pe-mcp/README.md", readme_md)
+    zf.writestr("qb64pe-mcp/claude_desktop_config.example.json", json.dumps(claude_config, indent=4))
+    zf.writestr("qb64pe-mcp/cursor_mcp.example.json", json.dumps(cursor_config, indent=4))
+
+# Verify
+
+with zipfile.ZipFile(zip_path, 'r') as zf:
+    print("=" *70)
+    print("  qb64pe-mcp.zip — Contents")
+    print("="* 70)
+    for info in zf.infolist():
+        print(f"  {info.filename:<50s} {info.file_size:>8,} bytes")
+    print(f"\n  Total files: {len(zf.infolist())}")
+    total_size = sum(i.file_size for i in zf.infolist())
+    compressed_size = os.path.getsize(zip_path)
+    print(f"  Uncompressed: {total_size:,} bytes")
+    print(f"  Compressed:   {compressed_size:,} bytes")
+    print(f"  Ratio:        {compressed_size/total_size*100:.1f}%")
+
+print(f"\n  ✅ ZIP file ready: {zip_path}")
+print()
+print("=" *70)
+print("  QUICK START")
+print("="* 70)
+print("""
+
+  1. Download qb64pe-mcp.zip
+  2. Extract it
+  3. cd qb64pe-mcp
+  4. python -m venv .venv
+  5. source .venv/bin/activate    (or .venv\\Scripts\\activate on Windows)
+  6. pip install -r requirements.txt
+  7. python server.py             (test it runs)
+  8. Configure your AI client using the example JSON files
+""")
+</code_interpreter>
+
+Here's your zip file ready for download: **`qb64pe-mcp.zip`**
+
+It contains everything you need:
+
+| File | Purpose |
+| ------ | --------- |
+| `server.py` | The complete MCP server (~500 lines) |
+| `requirements.txt` | Python dependencies (3 packages) |
+| `pyproject.toml` | Project metadata |
+| `README.md` | Full setup & usage guide |
+| `claude_desktop_config.example.json` | Claude Desktop config template |
+| `cursor_mcp.example.json` | Cursor IDE config template |
+
+### Quick Start
+
+```bash
+unzip qb64pe-mcp.zip
+cd qb64pe-mcp
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python server.py
+```
+
+Then point your AI client at it using the example config files. The three tools — `search_keyword`, `list_keywords`, and `search_docs` — talk directly to the QB64-PE wiki's MediaWiki API [1] and cache everything locally in SQLite with FTS5 full-text search. The first `list_keywords` call will index the entire wiki (takes a couple of minutes), after which all lookups are instant from cache.
+
+### USER (<samuel.gomes@dell.com>)
+
+Ok. The zip link is not working.
+
+### ASSISTANT (Claude Opus 4.6)
+
+<details type="reasoning" done="true" duration="0" label="Thinking">
+<summary>Thinking for 0 seconds</summary>
+&gt; The user is saying the zip download link from the previous code interpreter output isn't working. This is a common issue with sandbox-generated files - they don't persist as downloadable links after the conversation. Let me regenerate the zip file and make sure it's properly available for download.
+</details>
+I apologize for that! Let me regenerate the zip file for you right now.
+
+<code_interpreter type="code" lang="python">
+import zipfile
+import json
+import os
+
+# =====================================================================================================================
+
+# All file contents
+
+# =====================================================================================================================
+
+server_py = '''#!/usr/bin/env python3
+"""
+QB64-PE Documentation MCP Server
+A lightweight MCP server providing QB64 Phoenix Edition keyword documentation
+to AI coding agents via the Model Context Protocol.
+
+Requires: pip install mcp httpx beautifulsoup4
+
+Tools:
+
+- search_keyword  : Look up a specific QB64-PE keyword by exact or fuzzy name
+- list_keywords   : List all keywords, optionally filtered by category
+- search_docs     : Full-text search across all QB64-PE wiki documentation
+
+Uses the MediaWiki API at <https://qb64phoenix.com/qb64wiki/api.php>
+with a local SQLite cache for fast repeated lookups.
+"""
+
+import asyncio
+import json
+import logging
+import os
+import re
+import sqlite3
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+from bs4 import BeautifulSoup, Tag
+from mcp.server import Server
+from mcp.server.stdio import stdio_server
+from mcp.types import TextContent, Tool
+
+# =====================================================================================================================
+
+# Configuration
+
+# =====================================================================================================================
+
+WIKI_API_URL = "<https://qb64phoenix.com/qb64wiki/api.php>"
+WIKI_BASE_URL = "<https://qb64phoenix.com/qb64wiki/index.php>"
+CACHE_DIR = Path(os.environ.get("QB64PE_MCP_CACHE_DIR", Path.home() / ".qb64pe-mcp"))
+CACHE_DB = CACHE_DIR / "wiki_cache.db"
+CACHE_MAX_AGE_SECONDS = 86400  # 24 hours before a page is considered stale
+HTTP_TIMEOUT = 30.0
+USER_AGENT = "QB64PE-MCP-Server/1.0 (Python; MCP; +<https://qb64phoenix.com>)"
+
+# Categories to index (matches the wiki\'s organization)
+
+KEYWORD_CATEGORIES = [
+    "Keywords",
+    "QB64_specific",
+    "QBasic_specific",
+    "OpenGL",
+    "Sound",
+    "Graphics",
+    "File_I/O",
+    "Keyboard_Input",
+    "Mathematical_Functions",
+    "String_Functions",
+    "Memory",
+    "Metacommands",
+    "Data_Types",
+]
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("qb64pe-mcp")
+
+# =====================================================================================================================
+
+# SQLite Cache Layer
+
+# =====================================================================================================================
+
+class WikiCache:
+    """Simple SQLite cache for wiki pages with full-text search."""
+
+    def __init__(self, db_path: Path):
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(str(db_path))
+        self.conn.row_factory = sqlite3.Row
+        self._create_tables()
+
+    def _create_tables(self):
+        self.conn.executescript("""
+            CREATE TABLE IF NOT EXISTS pages (
+                title       TEXT PRIMARY KEY,
+                content     TEXT NOT NULL,
+                syntax      TEXT DEFAULT '',
+                description TEXT DEFAULT '',
+                url         TEXT DEFAULT '',
+                fetched_at  REAL NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS page_categories (
+                title    TEXT NOT NULL,
+                category TEXT NOT NULL,
+                PRIMARY KEY (title, category)
+            );
+
+            CREATE TABLE IF NOT EXISTS keyword_index (
+                title TEXT PRIMARY KEY,
+                indexed_at REAL NOT NULL
+            );
+
+            CREATE VIRTUAL TABLE IF NOT EXISTS pages_fts USING fts5(
+                title, content, syntax, description,
+                content='pages',
+                content_rowid='rowid'
+            );
+
+            CREATE TRIGGER IF NOT EXISTS pages_ai AFTER INSERT ON pages BEGIN
+                INSERT INTO pages_fts(rowid, title, content, syntax, description)
+                VALUES (new.rowid, new.title, new.content, new.syntax, new.description);
+            END;
+
+            CREATE TRIGGER IF NOT EXISTS pages_ad AFTER DELETE ON pages BEGIN
+                INSERT INTO pages_fts(pages_fts, rowid, title, content, syntax, description)
+                VALUES ('delete', old.rowid, old.title, old.content, old.syntax, old.description);
+            END;
+
+            CREATE TRIGGER IF NOT EXISTS pages_au AFTER UPDATE ON pages BEGIN
+                INSERT INTO pages_fts(pages_fts, rowid, title, content, syntax, description)
+                VALUES ('delete', old.rowid, old.title, old.content, old.syntax, old.description);
+                INSERT INTO pages_fts(rowid, title, content, syntax, description)
+                VALUES (new.rowid, new.title, new.content, new.syntax, new.description);
+            END;
+        """)
+        self.conn.commit()
+
+    def get_page(self, title: str) -> dict | None:
+        row = self.conn.execute(
+            "SELECT * FROM pages WHERE title = ? COLLATE NOCASE", (title,)
+        ).fetchone()
+        if row and (time.time() - row["fetched_at"]) < CACHE_MAX_AGE_SECONDS:
+            return dict(row)
+        return None
+
+    def store_page(self, title: str, content: str, syntax: str, description: str, url: str):
+        self.conn.execute(
+            """INSERT OR REPLACE INTO pages (title, content, syntax, description, url, fetched_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (title, content, syntax, description, url, time.time()),
+        )
+        self.conn.commit()
+
+    def store_category(self, title: str, category: str):
+        self.conn.execute(
+            "INSERT OR IGNORE INTO page_categories (title, category) VALUES (?, ?)",
+            (title, category),
+        )
+        self.conn.commit()
+
+    def list_all_keywords(self) -> list[str]:
+        rows = self.conn.execute(
+            "SELECT DISTINCT title FROM pages ORDER BY title COLLATE NOCASE"
+        ).fetchall()
+        return [r["title"] for r in rows]
+
+    def list_by_category(self, category: str) -> list[str]:
+        rows = self.conn.execute(
+            "SELECT DISTINCT title FROM page_categories WHERE category LIKE ? ORDER BY title COLLATE NOCASE",
+            (f"%{category}%",),
+        ).fetchall()
+        return [r["title"] for r in rows]
+
+    def search_fts(self, query: str, limit: int = 20) -> list[dict]:
+        try:
+            rows = self.conn.execute(
+                """SELECT title, snippet(pages_fts, 1, '>>>', '<<<', '...', 40) AS snippet,
+                          rank
+                   FROM pages_fts
+                   WHERE pages_fts MATCH ?
+                   ORDER BY rank
+                   LIMIT ?""",
+                (query, limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        except sqlite3.OperationalError:
+            rows = self.conn.execute(
+                """SELECT title, SUBSTR(content, 1, 200) AS snippet, 0 AS rank
+                   FROM pages
+                   WHERE content LIKE ? OR title LIKE ?
+                   ORDER BY title COLLATE NOCASE
+                   LIMIT ?""",
+                (f"%{query}%", f"%{query}%", limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def fuzzy_match(self, keyword: str, limit: int = 10) -> list[str]:
+        """Find keywords that partially match the input."""
+        row = self.conn.execute(
+            "SELECT title FROM pages WHERE title = ? COLLATE NOCASE", (keyword,)
+        ).fetchone()
+        if row:
+            return [row["title"]]
+
+        row = self.conn.execute(
+            "SELECT title FROM pages WHERE title = ? COLLATE NOCASE", (f"_{keyword}",)
+        ).fetchone()
+        if row:
+            return [row["title"]]
+
+        rows = self.conn.execute(
+            """SELECT title FROM pages
+               WHERE title LIKE ? COLLATE NOCASE
+               ORDER BY LENGTH(title)
+               LIMIT ?""",
+            (f"%{keyword}%", limit),
+        ).fetchall()
+        return [r["title"] for r in rows]
+
+    def get_index_age(self) -> float | None:
+        row = self.conn.execute(
+            "SELECT MIN(indexed_at) as oldest FROM keyword_index"
+        ).fetchone()
+        if row and row["oldest"]:
+            return time.time() - row["oldest"]
+        return None
+
+    def mark_indexed(self, title: str):
+        self.conn.execute(
+            "INSERT OR REPLACE INTO keyword_index (title, indexed_at) VALUES (?, ?)",
+            (title, time.time()),
+        )
+        self.conn.commit()
+
+    def page_count(self) -> int:
+        row = self.conn.execute("SELECT COUNT(*) as cnt FROM pages").fetchone()
+        return row["cnt"] if row else 0
+
+# =====================================================================================================================
+
+# MediaWiki API Client
+
+# =====================================================================================================================
+
+class WikiClient:
+    """Fetches pages from the QB64-PE MediaWiki instance."""
+
+    def __init__(self, cache: WikiCache):
+        self.cache = cache
+        self.client = httpx.AsyncClient(
+            timeout=HTTP_TIMEOUT,
+            headers={"User-Agent": USER_AGENT},
+            follow_redirects=True,
+        )
+
+    async def close(self):
+        await self.client.aclose()
+
+    async def _api_get(self, params: dict) -> dict:
+        params["format"] = "json"
+        resp = await self.client.get(WIKI_API_URL, params=params)
+        resp.raise_for_status()
+        return resp.json()
+
+    async def fetch_all_page_titles(self) -> list[str]:
+        """Get all page titles from the wiki using allpages enumeration."""
+        titles = []
+        apcontinue = None
+
+        while True:
+            params: dict[str, Any] = {
+                "action": "query",
+                "list": "allpages",
+                "aplimit": "500",
+                "apnamespace": "0",
+            }
+            if apcontinue:
+                params["apcontinue"] = apcontinue
+
+            data = await self._api_get(params)
+            pages = data.get("query", {}).get("allpages", [])
+            for p in pages:
+                title = p.get("title", "")
+                if title and not any(
+                    title.startswith(prefix)
+                    for prefix in ["Talk:", "User:", "Template:", "Category:", "File:", "Help:", "MediaWiki:"]
+                ):
+                    titles.append(title)
+
+            if "continue" in data and "apcontinue" in data["continue"]:
+                apcontinue = data["continue"]["apcontinue"]
+            else:
+                break
+
+        return titles
+
+    async def fetch_category_members(self, category: str) -> list[str]:
+        """Get all pages in a category."""
+        titles = []
+        cmcontinue = None
+
+        while True:
+            params: dict[str, Any] = {
+                "action": "query",
+                "list": "categorymembers",
+                "cmtitle": f"Category:{category}",
+                "cmlimit": "500",
+                "cmtype": "page",
+            }
+            if cmcontinue:
+                params["cmcontinue"] = cmcontinue
+
+            data = await self._api_get(params)
+            members = data.get("query", {}).get("categorymembers", [])
+            for m in members:
+                titles.append(m.get("title", ""))
+                self.cache.store_category(m.get("title", ""), category)
+
+            if "continue" in data and "cmcontinue" in data["continue"]:
+                cmcontinue = data["continue"]["cmcontinue"]
+            else:
+                break
+
+        return titles
+
+    def _parse_page_html(self, html: str) -> tuple[str, str, str]:
+        """Extract clean text, syntax block, and description from parsed HTML."""
+        soup = BeautifulSoup(html, "html.parser")
+
+        for tag in soup.find_all(["div", "span", "table"], class_=lambda c: c and any(
+            x in (c if isinstance(c, str) else " ".join(c))
+            for x in ["mw-editsection", "toc", "navbox", "mw-headline-anchor"]
+        )):
+            tag.decompose()
+
+        syntax = ""
+        description = ""
+
+        section_content: dict[str, list[str]] = {}
+        current_heading = "_intro"
+
+        for el in soup.find_all(True):
+            if el.name in ("h1", "h2", "h3", "h4"):
+                heading_text = el.get_text(strip=True)
+                current_heading = heading_text.lower()
+                section_content.setdefault(current_heading, [])
+            elif el.name in ("p", "pre", "code", "li", "dd", "dt"):
+                text = el.get_text(separator=" ", strip=True)
+                if text:
+                    section_content.setdefault(current_heading, []).append(text)
+
+        for key in section_content:
+            if "syntax" in key:
+                syntax = "\\n".join(section_content[key])
+                break
+
+        for key in section_content:
+            if "description" in key:
+                description = "\\n".join(section_content[key])
+                break
+
+        full_text = soup.get_text(separator="\\n", strip=True)
+        full_text = re.sub(r"\\n{3,}", "\\n\\n", full_text)
+
+        return full_text, syntax, description
+
+    async def fetch_page(self, title: str) -> dict | None:
+        """Fetch a single page, using cache if available."""
+        cached = self.cache.get_page(title)
+        if cached:
+            return cached
+
+        try:
+            data = await self._api_get({
+                "action": "parse",
+                "page": title,
+                "prop": "text|categories",
+                "disabletoc": "true",
+            })
+        except (httpx.HTTPError, httpx.TimeoutException) as e:
+            logger.warning(f"Failed to fetch page '{title}': {e}")
+            return None
+
+        parse_data = data.get("parse")
+        if not parse_data:
+            return None
+
+        html = parse_data.get("text", {}).get("*", "")
+        if not html:
+            return None
+
+        content, syntax, description = self._parse_page_html(html)
+        url = f"{WIKI_BASE_URL}/{title.replace(' ', '_')}"
+
+        for cat in parse_data.get("categories", []):
+            cat_title = cat.get("*", "")
+            if cat_title:
+                self.cache.store_category(title, cat_title)
+
+        self.cache.store_page(title, content, syntax, description, url)
+        self.cache.mark_indexed(title)
+
+        return {
+            "title": title,
+            "content": content,
+            "syntax": syntax,
+            "description": description,
+            "url": url,
+        }
+
+    async def wiki_search(self, query: str, limit: int = 20) -> list[dict]:
+        """Use MediaWiki\'s built-in search API."""
+        try:
+            data = await self._api_get({
+                "action": "query",
+                "list": "search",
+                "srsearch": query,
+                "srlimit": str(limit),
+                "srprop": "snippet|titlesnippet|sectionsnippet",
+            })
+        except (httpx.HTTPError, httpx.TimeoutException) as e:
+            logger.warning(f"Wiki search failed: {e}")
+            return []
+
+        results = []
+        for item in data.get("query", {}).get("search", []):
+            title = item.get("title", "")
+            snippet = BeautifulSoup(
+                item.get("snippet", ""), "html.parser"
+            ).get_text(strip=True)
+            results.append({
+                "title": title,
+                "snippet": snippet,
+                "url": f"{WIKI_BASE_URL}/{title.replace(' ', '_')}",
+            })
+
+        return results
+
+    async def ensure_index(self, force: bool = False):
+        """Build or refresh the keyword index from the wiki."""
+        index_age = self.cache.get_index_age()
+        page_count = self.cache.page_count()
+
+        if not force and index_age is not None and index_age < CACHE_MAX_AGE_SECONDS and page_count > 50:
+            logger.info(f"Index is fresh ({page_count} pages, {index_age:.0f}s old). Skipping rebuild.")
+            return
+
+        logger.info("Building keyword index from QB64-PE wiki...")
+
+        all_titles = await self.fetch_all_page_titles()
+        logger.info(f"Found {len(all_titles)} pages in wiki")
+
+        for cat in KEYWORD_CATEGORIES:
+            try:
+                members = await self.fetch_category_members(cat)
+                logger.info(f"  Category '{cat}': {len(members)} pages")
+            except Exception as e:
+                logger.warning(f"  Failed to fetch category '{cat}': {e}")
+
+        fetched = 0
+        for title in all_titles:
+            if self.cache.get_page(title):
+                fetched += 1
+                continue
+            try:
+                await self.fetch_page(title)
+                fetched += 1
+                if fetched % 50 == 0:
+                    logger.info(f"  Fetched {fetched}/{len(all_titles)} pages...")
+                await asyncio.sleep(0.1)
+            except Exception as e:
+                logger.warning(f"  Failed to fetch '{title}': {e}")
+
+        logger.info(f"Index complete: {fetched} pages cached")
+
+# =====================================================================================================================
+
+# MCP Server
+
+# =====================================================================================================================
+
+app = Server("qb64pe-docs")
+
+_cache: WikiCache | None = None
+_wiki: WikiClient | None = None
+
+def get_cache() -> WikiCache:
+    global_cache
+    if _cache is None:
+        _cache = WikiCache(CACHE_DB)
+    return_cache
+
+def get_wiki() -> WikiClient:
+    global_wiki
+    if _wiki is None:
+        _wiki = WikiClient(get_cache())
+    return_wiki
+
+@app.list_tools()
+async def list_tools() -> list[Tool]:
+    """Expose three tools for QB64-PE documentation lookup."""
+    return [
+        Tool(
+            name="search_keyword",
+            description=(
+                "Look up a specific QB64-PE keyword by name. Returns the keyword\'s syntax, "
+                "description, usage examples, and related keywords. Use this when you know "
+                "the exact or approximate keyword name (e.g., \'_SNDRAW\', \'DIM\', \'PRINT\', "
+                "\'_DYNAMIC\', \'TYPE\'). Handles underscore-prefixed QB64-specific keywords "
+                "automatically."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "keyword": {
+                        "type": "string",
+                        "description": (
+                            "The QB64-PE keyword to look up. Can be exact (e.g., \'_SNDRAW\') "
+                            "or partial (e.g., \'SNDRAW\' will also find \'_SNDRAW\'). "
+                            "Case-insensitive."
+                        ),
+                    }
+                },
+                "required": ["keyword"],
+            },
+        ),
+        Tool(
+            name="list_keywords",
+            description=(
+                "List all QB64-PE keywords, optionally filtered by category. "
+                "Categories include: Keywords, Sound, Graphics, File_I/O, "
+                "Keyboard_Input, Mathematical_Functions, String_Functions, Memory, "
+                "Metacommands, Data_Types, QB64_specific, QBasic_specific, OpenGL. "
+                "Returns keyword names only (use search_keyword to get details)."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "type": "string",
+                        "description": (
+                            "Optional category filter. If omitted, returns all keywords. "
+                            "Examples: \'Sound\', \'Graphics\', \'Memory\', \'QB64_specific\'"
+                        ),
+                    }
+                },
+                "required": [],
+            },
+        ),
+        Tool(
+            name="search_docs",
+            description=(
+                "Full-text search across all QB64-PE documentation. Use this when you "
+                "don\'t know the exact keyword name, or when searching for a concept, "
+                "technique, or code pattern. Returns matching pages with relevant snippets. "
+                "Examples: \'dynamic array in TYPE\', \'play sound file\', \'binary file access\'."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "The search query. Can be natural language or keyword-based.",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum number of results to return (default: 10, max: 30).",
+                        "default": 10,
+                    },
+                },
+                "required": ["query"],
+            },
+        ),
+    ]
+
+@app.call_tool()
+async def call_tool(name: str, arguments: dict) -> list[TextContent]:
+    """Handle tool calls."""
+    wiki = get_wiki()
+    cache = get_cache()
+
+    if name == "search_keyword":
+        return await _handle_search_keyword(wiki, cache, arguments)
+    elif name == "list_keywords":
+        return await _handle_list_keywords(wiki, cache, arguments)
+    elif name == "search_docs":
+        return await _handle_search_docs(wiki, cache, arguments)
+    else:
+        return [TextContent(type="text", text=f"Unknown tool: {name}")]
+
+async def _handle_search_keyword(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
+    keyword = args.get("keyword", "").strip()
+    if not keyword:
+        return [TextContent(type="text", text="Error: \'keyword\' parameter is required.")]
+
+    matches = cache.fuzzy_match(keyword)
+
+    if not matches:
+        page = await wiki.fetch_page(keyword)
+        if not page:
+            page = await wiki.fetch_page(f"_{keyword}")
+        if not page:
+            search_results = await wiki.wiki_search(keyword, limit=5)
+            if search_results:
+                suggestions = "\\n".join(
+                    f"  - {r[\'title\']}: {r[\'snippet\']}" for r in search_results
+                )
+                return [TextContent(
+                    type="text",
+                    text=f"Keyword \'{keyword}\' not found. Did you mean one of these?\\n\\n{suggestions}",
+                )]
+            return [TextContent(type="text", text=f"Keyword \'{keyword}\' not found in QB64-PE documentation.")]
+        matches = [page["title"]]
+
+    best_title = matches[0]
+    page = cache.get_page(best_title)
+    if not page:
+        page = await wiki.fetch_page(best_title)
+
+    if not page:
+        return [TextContent(type="text", text=f"Failed to retrieve page for \'{best_title}\'.")]
+
+    parts = [f"# {page[\'title\']}\\n"]
+    parts.append(f"**URL:** {page[\'url\']}\\n")
+
+    if page.get("syntax"):
+        parts.append(f"## Syntax\\n```\\n{page[\'syntax\']}\\n```\\n")
+
+    if page.get("description"):
+        parts.append(f"## Description\\n{page[\'description\']}\\n")
+
+    if not page.get("syntax") and not page.get("description"):
+        content = page.get("content", "")
+        if len(content) > 4000:
+            content = content[:4000] + "\\n\\n... (truncated, visit URL for full content)"
+        parts.append(f"## Content\\n{content}\\n")
+    else:
+        content = page.get("content", "")
+        if len(content) > 6000:
+            content = content[:6000] + "\\n\\n... (truncated, visit URL for full content)"
+        parts.append(f"## Full Documentation\\n{content}\\n")
+
+    if len(matches) > 1:
+        others = ", ".join(matches[1:6])
+        parts.append(f"\\n**See also:** {others}")
+
+    return [TextContent(type="text", text="\\n".join(parts))]
+
+async def _handle_list_keywords(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
+    category = args.get("category", "").strip()
+
+    if cache.page_count() < 10:
+        await wiki.ensure_index()
+
+    if category:
+        keywords = cache.list_by_category(category)
+        if not keywords:
+            try:
+                members = await wiki.fetch_category_members(category)
+                keywords = members
+            except Exception:
+                pass
+
+        if not keywords:
+            available_cats = sorted(set(
+                r["category"]
+                for r in cache.conn.execute(
+                    "SELECT DISTINCT category FROM page_categories"
+                ).fetchall()
+            ))
+            cats_str = ", ".join(available_cats[:20]) if available_cats else "(none cached yet)"
+            return [TextContent(
+                type="text",
+                text=f"No keywords found in category \'{category}\'.\\n\\nAvailable categories: {cats_str}",
+            )]
+
+        header = f"# QB64-PE Keywords - Category: {category}\\n\\n"
+        header += f"**Count:** {len(keywords)}\\n\\n"
+        keyword_list = "\\n".join(f"- {kw}" for kw in keywords)
+        return [TextContent(type="text", text=header + keyword_list)]
+    else:
+        keywords = cache.list_all_keywords()
+        if not keywords:
+            await wiki.ensure_index()
+            keywords = cache.list_all_keywords()
+
+        header = f"# All QB64-PE Keywords\\n\\n"
+        header += f"**Total count:** {len(keywords)}\\n\\n"
+
+        groups: dict[str, list[str]] = {}
+        for kw in keywords:
+            first = kw[0].upper() if kw else "?"
+            if first == "_" and len(kw) > 1:
+                first = f"_{kw[1].upper()}"
+            groups.setdefault(first, []).append(kw)
+
+        parts = [header]
+        for letter in sorted(groups.keys()):
+            parts.append(f"## {letter}")
+            parts.append(", ".join(groups[letter]))
+            parts.append("")
+
+        return [TextContent(type="text", text="\\n".join(parts))]
+
+async def _handle_search_docs(wiki: WikiClient, cache: WikiCache, args: dict) -> list[TextContent]:
+    query = args.get("query", "").strip()
+    limit = min(args.get("limit", 10), 30)
+
+    if not query:
+        return [TextContent(type="text", text="Error: \'query\' parameter is required.")]
+
+    results = []
+
+    if cache.page_count() > 10:
+        local_results = cache.search_fts(query, limit=limit)
+        for r in local_results:
+            results.append({
+                "title": r["title"],
+                "snippet": r.get("snippet", ""),
+                "url": f"{WIKI_BASE_URL}/{r[\'title\'].replace(\' \', \'_\')}",
+                "source": "cache",
+            })
+
+    wiki_results = await wiki.wiki_search(query, limit=limit)
+    seen_titles = {r["title"].lower() for r in results}
+    for r in wiki_results:
+        if r["title"].lower() not in seen_titles:
+            r["source"] = "wiki"
+            results.append(r)
+            seen_titles.add(r["title"].lower())
+
+    if not results:
+        return [TextContent(
+            type="text",
+            text=f"No results found for \'{query}\'. Try different search terms or check spelling.",
+        )]
+
+    parts = [f"# Search Results for: {query}\\n"]
+    parts.append(f"**Found:** {len(results)} result(s)\\n")
+
+    for i, r in enumerate(results[:limit], 1):
+        parts.append(f"### {i}. {r[\'title\']}")
+        if r.get("snippet"):
+            snippet = re.sub(r">>>|<<<", "**", r["snippet"])
+            parts.append(f"   {snippet}")
+        parts.append(f"   URL: {r[\'url\']}")
+        parts.append("")
+
+    parts.append("\\n*Use `search_keyword` with a specific keyword name to get full documentation.*")
+
+    return [TextContent(type="text", text="\\n".join(parts))]
+
+# =====================================================================================================================
+
+# Entry Point
+
+# =====================================================================================================================
+
+async def main():
+    """Run the QB64-PE MCP server over stdio."""
+    logger.info("Starting QB64-PE Documentation MCP Server...")
+    logger.info(f"Cache directory: {CACHE_DIR}")
+
+    cache = get_cache()
+    wiki = get_wiki()
+
+    if cache.page_count() < 10:
+        logger.info("No cached pages found. Index will be built on first use.")
+
+    async with stdio_server() as (read_stream, write_stream):
+        await app.run(read_stream, write_stream, app.create_initialization_options())
+
+    await wiki.close()
+
+if **name** == "**main**":
+    asyncio.run(main())
+'''
+
+requirements_txt = """mcp>=1.0.0
+httpx>=0.27.0
+beautifulsoup4>=4.12.0
+"""
+
+pyproject_toml = """[project]
+name = "qb64pe-mcp"
+version = "1.0.0"
+description = "QB64-PE Documentation MCP Server - search, list, and browse QB64 Phoenix Edition keywords"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=1.0.0",
+    "httpx>=0.27.0",
+    "beautifulsoup4>=4.12.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+"""
+
+readme_md = """# QB64-PE Documentation MCP Server
+
+A lightweight, **zero-Node.js** MCP server that gives AI coding agents access to the
+[QB64 Phoenix Edition Wiki](https://qb64phoenix.com/qb64wiki/index.php/Main_Page).
+
+## Features
+
+- **3 tools only** — simple, focused, no bloat
+- **Python + stdio transport** — no Node.js, no npm
+- **SQLite cache with FTS5** — fast local full-text search
+- **MediaWiki API** — live data from the official QB64-PE wiki
+- **Auto-indexing** — builds and refreshes keyword index automatically
+
+## Tools
+
+| Tool | Purpose | Example Input |
+| ------ | --------- | --------------- |
+| `search_keyword` | Look up a specific keyword | `{"keyword": "_SNDRAW"}` |
+| `list_keywords` | List all keywords or by category | `{"category": "Sound"}` |
+| `search_docs` | Full-text search across all docs | `{"query": "dynamic array TYPE"}` |
+
+## Installation
+
+```bash
+cd qb64pe-mcp
+
+# Create a virtual environment (recommended)
+python -m venv .venv
+source .venv/bin/activate   # Linux/Mac
+# .venv\\\\Scripts\\\\activate  # Windows
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+## Usage with Claude Desktop
+
+Add to your Claude Desktop config file:
+
+- **Linux:** `~/.config/claude/claude_desktop_config.json`
+- **macOS:** `~/Library/Application Support/Claude/claude_desktop_config.json`
+- **Windows:** `%APPDATA%\\\\Claude\\\\claude_desktop_config.json`
+
+```json
+{
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "/path/to/qb64pe-mcp/.venv/bin/python",
+            "args": ["/path/to/qb64pe-mcp/server.py"]
+        }
+    }
+}
+```
+
+## Usage with Cursor IDE
+
+Add to `.cursor/mcp.json` in your project root:
+
+```json
+{
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "python",
+            "args": ["server.py"],
+            "cwd": "/path/to/qb64pe-mcp"
+        }
+    }
+}
+```
+
+## Testing Standalone
+
+```bash
+python server.py
+```
+
+## Cache
+
+- Pages cached in `~/.qb64pe-mcp/wiki_cache.db` (SQLite + FTS5)
+- Auto-refreshes after 24 hours
+- Set `QB64PE_MCP_CACHE_DIR` environment variable to change location
+- First `list_keywords` call triggers full wiki indexing (~2-5 minutes)
+
+## Requirements
+
+- Python 3.11+
+- `mcp` — Model Context Protocol SDK
+- `httpx` — async HTTP client
+- `beautifulsoup4` — HTML parsing
+- `sqlite3` — built-in, no install needed
+
+## License
+
+MIT
+"""
+
+claude_config = {
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "/path/to/qb64pe-mcp/.venv/bin/python",
+            "args": ["/path/to/qb64pe-mcp/server.py"]
+        }
+    }
+}
+
+cursor_config = {
+    "mcpServers": {
+        "qb64pe-docs": {
+            "command": "python",
+            "args": ["server.py"],
+            "cwd": "/path/to/qb64pe-mcp"
+        }
+    }
+}
+
+# =====================================================================================================================
+
+# Create the ZIP file
+
+# =====================================================================================================================
+
+zip_path = "/tmp/qb64pe-mcp.zip"
+
+with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+    zf.writestr("qb64pe-mcp/server.py", server_py)
+    zf.writestr("qb64pe-mcp/requirements.txt", requirements_txt)
+    zf.writestr("qb64pe-mcp/pyproject.toml", pyproject_toml)
+    zf.writestr("qb64pe-mcp/README.md", readme_md)
+    zf.writestr("qb64pe-mcp/claude_desktop_config.example.json", json.dumps(claude_config, indent=4))
+    zf.writestr("qb64pe-mcp/cursor_mcp.example.json", json.dumps(cursor_config, indent=4))
+
+# Verify contents
+
+print("=" *70)
+print("  qb64pe-mcp.zip — Contents")
+print("="* 70)
+
+with zipfile.ZipFile(zip_path, 'r') as zf:
+    for info in zf.infolist():
+        print(f"  {info.filename:<55s} {info.file_size:>7,} bytes")
+    total = sum(i.file_size for i in zf.infolist())
+
+compressed = os.path.getsize(zip_path)
+print(f"\n  Total files:    {6}")
+print(f"  Uncompressed:   {total:,} bytes")
+print(f"  Compressed:     {compressed:,} bytes")
+print(f"\n  ✅ ZIP created successfully at: {zip_path}")
+</code_interpreter>
+
+Here's the regenerated **qb64pe-mcp.zip** — it should be downloadable now from the file output above.
+
+### What's Inside
+
+| File | Size | Purpose |
+| ------ | ------ | --------- |
+| `server.py` | Main MCP server | All 3 tools + SQLite cache + MediaWiki client |
+| `requirements.txt` | Dependencies | `mcp`, `httpx`, `beautifulsoup4` |
+| `pyproject.toml` | Project metadata | For `pip install -e .` if desired |
+| `README.md` | Full documentation | Setup for Claude Desktop, Cursor, standalone |
+| `claude_desktop_config.example.json` | Config template | Copy into your Claude Desktop config |
+| `cursor_mcp.example.json` | Config template | Copy into `.cursor/mcp.json` |
+
+### Quick Start After Download
+
+```bash
+unzip qb64pe-mcp.zip
+cd qb64pe-mcp
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python server.py
+```
+
+If the download link still doesn't work, let me know and I can paste the `server.py` content directly so you can copy it manually — it's the only file with substantial code, the rest are small config files.
