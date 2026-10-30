@@ -6,6 +6,7 @@ import logging
 
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
+from mcp.types import CallToolResult, ListToolsResult
 
 from .cache import WikiCache
 from .config import CACHE_DB, CACHE_DIR
@@ -17,19 +18,19 @@ logger = logging.getLogger("qb64pe-wiki-mcp")
 
 def create_server(cache: WikiCache, wiki: WikiClient) -> Server:
     """Create an MCP server wired to the cache and wiki client."""
-    app = Server("qb64pe-docs")
-
     async def handle_list_tools(ctx, params):
-        return {"tools": TOOLS}
+        return ListToolsResult(tools=TOOLS)
 
     async def handle_call_tool(ctx, params):
         arguments = params.arguments or {}
         content = await dispatch_tool(wiki, cache, params.name, arguments)
-        return {"content": content}
+        return CallToolResult(content=content)
 
-    app.add_request_handler("tools/list", None, handle_list_tools)
-    app.add_request_handler("tools/call", None, handle_call_tool)
-    return app
+    return Server(
+        "qb64pe-docs",
+        on_list_tools=handle_list_tools,
+        on_call_tool=handle_call_tool,
+    )
 
 
 async def main() -> None:

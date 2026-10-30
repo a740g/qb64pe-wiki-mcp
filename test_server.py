@@ -5,8 +5,15 @@ import unittest
 from pathlib import Path
 
 import httpx
+from mcp.types import (
+    CallToolRequestParams,
+    CallToolResult,
+    ListToolsResult,
+    PaginatedRequestParams,
+)
 
 from qb64pe_wiki_mcp.cache import WikiCache
+from qb64pe_wiki_mcp.server import create_server
 from qb64pe_wiki_mcp.tools import TOOLS
 from qb64pe_wiki_mcp.wiki import WikiClient
 
@@ -140,12 +147,46 @@ class WikiClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(keywords, ["_PRINT"])
 
 
-class ToolSurfaceTests(unittest.TestCase):
+class ToolSurfaceTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.cache = WikiCache(Path(self.temp_dir.name) / "wiki_cache.db")
+        self.wiki = WikiClient(
+            self.cache,
+            transport=httpx.MockTransport(
+                lambda request: httpx.Response(200, json={})
+            ),
+        )
+
+    async def asyncTearDown(self):
+        await self.wiki.close()
+        self.cache.close()
+        self.temp_dir.cleanup()
+
     def test_server_exposes_the_three_core_tools(self):
         self.assertEqual(
             {tool.name for tool in TOOLS},
             {"search_keyword", "list_keywords", "search_docs"},
         )
+
+    async def test_mcp_handlers_use_sdk_parameter_and_result_types(self):
+        app = create_server(self.cache, self.wiki)
+
+        list_entry = app.get_request_handler("tools/list")
+        self.assertIsNotNone(list_entry)
+        self.assertIs(list_entry.params_type, PaginatedRequestParams)
+        list_result = await list_entry.handler(None, PaginatedRequestParams())
+        self.assertIsInstance(list_result, ListToolsResult)
+        self.assertEqual(len(list_result.tools), 3)
+
+        call_entry = app.get_request_handler("tools/call")
+        self.assertIsNotNone(call_entry)
+        self.assertIs(call_entry.params_type, CallToolRequestParams)
+        call_result = await call_entry.handler(
+            None,
+            CallToolRequestParams(name="unknown", arguments={}),
+        )
+        self.assertIsInstance(call_result, CallToolResult)
 
 
 if __name__ == "__main__":
